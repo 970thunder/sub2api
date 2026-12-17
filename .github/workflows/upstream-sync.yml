@@ -1,0 +1,77 @@
+name: Upstream sync
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Configure upstream remote and fetch
+        run: |
+          git remote add upstream https://github.com/Wei-Shaw/sub2api.git 2>/dev/null || true
+          git fetch origin main
+          git fetch upstream main --tags
+          git switch --create automation/upstream-main-sync
+          git reset --hard origin/main
+      - name: Merge upstream changes and fail on conflicts
+        run: git merge --no-ff --no-edit upstream/main
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: backend/go.mod
+          cache: true
+          cache-dependency-path: backend/go.sum
+      - name: Backend unit tests
+        working-directory: backend
+        run: make test-unit
+      - name: Backend integration tests
+        working-directory: backend
+        run: make test-integration
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Frontend dependencies
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+      - name: Frontend typecheck, lint and tests
+        run: make test-frontend
+      - name: Go static analysis
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.14.0
+          args: --timeout=30m
+          working-directory: backend
+      - name: Create or update upstream sync pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: automation/upstream-main-sync
+          delete-branch: false
+          title: 'chore: sync upstream main'
+          commit-message: 'chore: sync upstream main'
+          body: |
+            Automated upstream synchronization proposal.
+
+            Review payment provider routing, AIPay isolation, fulfillment/idempotency,
+            refunds, secret masking, settings API compatibility, and Docker changes.
+            This pull request is intentionally not merged automatically. CI must pass
+            and a maintainer must review conflicts and payment behavior.
+          signoff: false
+          base: main
+          branch-suffix: short-commit-hash
+          author: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
+          committer: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
+          token: ${{ secrets.GITHUB_TOKEN }}
