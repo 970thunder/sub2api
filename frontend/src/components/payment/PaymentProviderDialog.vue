@@ -339,7 +339,7 @@ function defaultPaymentMode(providerKey: string): string {
 /** Provider keys whose admin UI exposes a payment_mode selector.
  * Other providers always send payment_mode = ''. */
 function providerSupportsPaymentMode(providerKey: string): boolean {
-  return providerKey === 'easypay' || providerKey === 'alipay' || providerKey === 'aipay'
+  return providerKey === 'easypay' || providerKey === 'alipay'
 }
 
 /** Allowed payment_mode values per provider. Used to coerce DB values
@@ -348,7 +348,7 @@ function isValidPaymentMode(providerKey: string, mode: string): boolean {
   if (providerKey === 'easypay') {
     return mode === PAYMENT_MODE_QRCODE || mode === PAYMENT_MODE_POPUP
   }
-  if (providerKey === 'alipay' || providerKey === 'aipay') {
+  if (providerKey === 'alipay') {
     return mode === '' || mode === PAYMENT_MODE_REDIRECT
   }
   return mode === ''
@@ -434,7 +434,7 @@ const callbackPaths = computed(() => PROVIDER_CALLBACK_PATHS[form.provider_key] 
 const supportsPaymentMode = computed(() => providerSupportsPaymentMode(form.provider_key))
 
 const paymentModeOptions = computed(() => {
-  if (form.provider_key === 'alipay' || form.provider_key === 'aipay') {
+  if (form.provider_key === 'alipay') {
     // For Alipay official: "" = default (precreate → page.pay fallback);
     // "redirect" = always open the Alipay checkout page in a new tab.
     return [
@@ -477,7 +477,7 @@ const resolvedFields = computed(() => {
 })
 
 const paymentGuide = computed<PaymentGuide | null>(() => {
-  if (form.provider_key === 'alipay' || form.provider_key === 'aipay') {
+  if (form.provider_key === 'alipay') {
     return {
       summary: t('admin.settings.payment.alipayGuideSummary'),
       items: [
@@ -589,6 +589,7 @@ function removeEasyPayCustomMethod(index: number) {
 }
 
 function onKeyChange() {
+  if (form.provider_key === 'aipay') form.enabled = false
   form.supported_types = [...(PROVIDER_SUPPORTED_TYPES[form.provider_key] || [])]
   form.payment_mode = defaultPaymentMode(form.provider_key)
   clearConfig()
@@ -787,7 +788,7 @@ function reset(defaultKey: string) {
   form.name = ''
   form.provider_key = defaultKey
   form.supported_types = [...(PROVIDER_SUPPORTED_TYPES[defaultKey] || [])]
-  form.enabled = true
+  form.enabled = defaultKey !== 'aipay'
   form.payment_mode = defaultPaymentMode(defaultKey)
   form.refund_enabled = false
   form.allow_user_refund = false

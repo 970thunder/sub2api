@@ -405,6 +405,8 @@ export default {
     },
     result: {
       success: '支付成功',
+      creditPending: '已支付，余额入账中',
+      creditPendingHint: '请勿重复付款。如余额未更新，请在「我的订单」查看进度或联系管理员。',
       subscriptionSuccess: '订阅成功',
       processing: '支付处理中',
       processingHint: '支付结果仍在确认中，页面会自动刷新。',

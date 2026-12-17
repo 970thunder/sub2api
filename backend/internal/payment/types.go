@@ -105,6 +105,7 @@ func GetBasePaymentType(t string) string {
 
 // CreatePaymentRequest holds the parameters for creating a new payment.
 type CreatePaymentRequest struct {
+	TimeExpire  string // Absolute gateway expiry in China Standard Time
 	OrderID     string // Internal order ID
 	Amount      string // 支付金额，按服务商实例配置的币种解释
 	PaymentType string // e.g. "alipay", "wxpay", "stripe"

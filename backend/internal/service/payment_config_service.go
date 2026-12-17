@@ -598,7 +598,7 @@ func buildVisibleMethodSourceAvailability(instances []*dbent.PaymentProviderInst
 func applyVisibleMethodRoutingToEnabledTypes(base []string, vals map[string]string, available map[string]bool) []string {
 	shouldExpose := map[string]bool{
 		payment.TypeAlipay: visibleMethodShouldBeExposed(payment.TypeAlipay, vals, available),
-		payment.TypeAIPay:  available[payment.TypeAIPay],
+		payment.TypeAIPay:  available[payment.TypeAIPay] && psSliceContains(base, payment.TypeAIPay),
 		payment.TypeWxpay:  visibleMethodShouldBeExposed(payment.TypeWxpay, vals, available),
 	}
 

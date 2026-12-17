@@ -23,6 +23,9 @@ import (
 // --- Order Creation ---
 
 func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest) (*CreateOrderResponse, error) {
+	if req.PaymentType == payment.TypeAIPay {
+		slog.Info("AI Pay checkout requested", "userID", req.UserID)
+	}
 	if req.OrderType == "" {
 		req.OrderType = payment.OrderTypeBalance
 	}
@@ -38,6 +41,9 @@ func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest
 	}
 	if !cfg.Enabled {
 		return nil, infraerrors.Forbidden("PAYMENT_DISABLED", "payment system is disabled")
+	}
+	if req.PaymentType == payment.TypeAIPay && !psSliceContains(cfg.EnabledTypes, payment.TypeAIPay) {
+		return nil, infraerrors.Forbidden("PAYMENT_DISABLED", "AI Pay is disabled")
 	}
 	plan, err := s.validateOrderInput(ctx, req, cfg)
 	if err != nil {
@@ -85,13 +91,16 @@ func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest
 	if err != nil {
 		return nil, err
 	}
+	if sel == nil {
+		return nil, infraerrors.ServiceUnavailable("NO_AVAILABLE_INSTANCE", "payment instance unavailable")
+	}
+	if (req.PaymentType == payment.TypeAIPay) != (sel.ProviderKey == payment.TypeAIPay) {
+		return nil, infraerrors.BadRequest("INVALID_PAYMENT_PROVIDER", "payment provider mismatch")
+	}
 	if err := s.validateSelectedCreateOrderInstance(ctx, req, sel); err != nil {
 		return nil, err
 	}
-	selectedCurrency := payment.DefaultPaymentCurrency
-	if sel != nil {
-		selectedCurrency = paymentProviderConfigCurrency(sel.ProviderKey, sel.Config)
-	}
+	selectedCurrency := paymentProviderConfigCurrency(sel.ProviderKey, sel.Config)
 	if selectedCurrency != methodCurrency {
 		payAmountStr, payAmount, err = calculateCreateOrderPayAmountForOrderType(limitAmount, feeRate, selectedCurrency, req.OrderType, cfg.SubscriptionUSDToCNYRate)
 		if err != nil {
@@ -114,9 +123,16 @@ func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest
 	}
 	resp, err := s.invokeProvider(ctx, order, req, cfg, limitAmount, payAmountStr, payAmount, plan, sel)
 	if err != nil {
-		_, _ = s.entClient.PaymentOrder.UpdateOneID(order.ID).
-			SetStatus(OrderStatusFailed).
-			Save(ctx)
+		failCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		changed, updateErr := s.entClient.PaymentOrder.Update().Where(paymentorder.IDEQ(order.ID), paymentorder.StatusEQ(OrderStatusPending)).
+			SetStatus(OrderStatusFailed).SetFailedAt(time.Now()).SetFailedReason("checkout creation failed").Save(failCtx)
+		if updateErr != nil {
+			slog.Error("failed to record checkout failure", "orderID", order.ID)
+		}
+		if changed > 0 {
+			s.writeAuditLog(failCtx, order.ID, "CHECKOUT_FAILED", "system", map[string]any{"provider": sel.ProviderKey})
+		}
 		return nil, err
 	}
 	return resp, nil
@@ -175,6 +191,11 @@ func (s *PaymentService) createOrderInTx(ctx context.Context, req CreateOrderReq
 		return nil, fmt.Errorf("begin transaction: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	if req.PaymentType == payment.TypeAIPay {
+		if err := s.lockAIPayCapacity(ctx, tx, req.UserID, cfg, sel, payAmount, orderAmount); err != nil {
+			return nil, err
+		}
+	}
 	if err := s.checkPendingLimit(ctx, tx, req.UserID, cfg.MaxPendingOrders); err != nil {
 		return nil, err
 	}
@@ -238,6 +259,14 @@ func (s *PaymentService) createOrderInTx(ctx context.Context, req CreateOrderReq
 	order, err = tx.PaymentOrder.UpdateOneID(order.ID).SetRechargeCode(code).Save(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("set recharge code: %w", err)
+	}
+	if req.PaymentType == payment.TypeAIPay {
+		if err := aiPayAuditTx(ctx, tx.Client(), order.ID, "ORDER_CREATED", fmt.Sprintf("user:%d", req.UserID), map[string]any{
+			"paymentType": req.PaymentType, "orderType": req.OrderType, "paymentAmount": req.Amount, "creditedAmount": order.Amount,
+			"payAmount": order.PayAmount, "bonusAmount": order.BonusAmount, "providerInstanceID": selectedInstanceID,
+		}); err != nil {
+			return nil, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("commit order transaction: %w", err)
@@ -311,6 +340,10 @@ func buildPaymentOrderProviderSnapshot(sel *payment.InstanceSelection, req Creat
 		if merchantAppID := strings.TrimSpace(sel.Config["appId"]); merchantAppID != "" {
 			snapshot["merchant_app_id"] = merchantAppID
 		}
+	}
+	if providerKey == payment.TypeAIPay {
+		snapshot["merchant_id"] = strings.TrimSpace(sel.Config["sellerId"])
+		snapshot["currency"] = "CNY"
 	}
 	if providerKey == payment.TypeEasyPay {
 		if merchantID := strings.TrimSpace(sel.Config["pid"]); merchantID != "" {
@@ -467,6 +500,9 @@ func (s *PaymentService) invokeProvider(ctx context.Context, order *dbent.Paymen
 		IsMobile:    req.IsMobile,
 		ReturnURL:   providerReturnURL,
 	}, sel, outTradeNo, payAmountStr, subject)
+	if sel.ProviderKey == payment.TypeAIPay {
+		providerReq.TimeExpire = order.ExpiresAt.In(time.FixedZone("CST", 8*60*60)).Format("2006-01-02 15:04:05")
+	}
 	providerReq.AlipayMobilePrecreate = shouldUseAlipayMobilePrecreate(req, cfg, sel)
 	finishProviderCall := servertiming.ObserveDependency(ctx, "payment")
 	pr, err := prov.CreatePayment(ctx, providerReq)
@@ -479,8 +515,11 @@ func (s *PaymentService) invokeProvider(ctx context.Context, order *dbent.Paymen
 		return nil, classifyCreatePaymentError(req, sel.ProviderKey, err)
 	}
 	sanitizeCreatePaymentResponseDetails(pr)
-	_, err = s.entClient.PaymentOrder.UpdateOneID(order.ID).
-		SetNillablePaymentTradeNo(psNilIfEmpty(pr.TradeNo)).
+	update := s.entClient.PaymentOrder.UpdateOneID(order.ID)
+	if sel.ProviderKey != payment.TypeAIPay {
+		update.SetNillablePaymentTradeNo(psNilIfEmpty(pr.TradeNo))
+	}
+	_, err = update.
 		SetNillablePayURL(psNilIfEmpty(pr.PayURL)).
 		SetNillableQrCode(psNilIfEmpty(pr.QRCode)).
 		SetNillableProviderInstanceID(psNilIfEmpty(sel.InstanceID)).
@@ -489,15 +528,19 @@ func (s *PaymentService) invokeProvider(ctx context.Context, order *dbent.Paymen
 	if err != nil {
 		return nil, fmt.Errorf("update order with payment details: %w", err)
 	}
-	s.writeAuditLog(ctx, order.ID, "ORDER_CREATED", fmt.Sprintf("user:%d", req.UserID), map[string]any{
-		"paymentAmount":  req.Amount,
-		"creditedAmount": order.Amount,
-		"bonusAmount":    order.BonusAmount,
-		"payAmount":      order.PayAmount,
-		"paymentType":    req.PaymentType,
-		"orderType":      req.OrderType,
-		"paymentSource":  NormalizePaymentSource(req.PaymentSource),
-	})
+	if req.PaymentType == payment.TypeAIPay {
+		s.writeAuditLog(ctx, order.ID, "CHECKOUT_READY", payment.TypeAIPay, map[string]any{"mobile": req.IsMobile})
+	} else {
+		s.writeAuditLog(ctx, order.ID, "ORDER_CREATED", fmt.Sprintf("user:%d", req.UserID), map[string]any{
+			"paymentAmount":  req.Amount,
+			"creditedAmount": order.Amount,
+			"bonusAmount":    order.BonusAmount,
+			"payAmount":      order.PayAmount,
+			"paymentType":    req.PaymentType,
+			"orderType":      req.OrderType,
+			"paymentSource":  NormalizePaymentSource(req.PaymentSource),
+		})
+	}
 	resultType := pr.ResultType
 	if resultType == "" {
 		resultType = payment.CreatePaymentResultOrderCreated
@@ -513,7 +556,7 @@ func shouldUseAlipayMobilePrecreate(req CreateOrderRequest, cfg *PaymentConfig, 
 		cfg.AlipayMobilePrecreateDeepLink &&
 		req.IsMobile &&
 		sel != nil &&
-		(strings.EqualFold(strings.TrimSpace(sel.ProviderKey), payment.TypeAlipay) || strings.EqualFold(strings.TrimSpace(sel.ProviderKey), payment.TypeAIPay))
+		strings.EqualFold(strings.TrimSpace(sel.ProviderKey), payment.TypeAlipay)
 }
 
 func sanitizeCreatePaymentResponseDetails(pr *payment.CreatePaymentResponse) {

@@ -381,6 +381,8 @@ export default {
     },
     result: {
       success: 'Payment Successful',
+      creditPending: 'Payment received, credit pending',
+      creditPendingHint: 'Do not pay again. Check My Orders or contact an administrator if your balance does not update.',
       subscriptionSuccess: 'Subscription Successful',
       processing: 'Payment Processing',
       processingHint: 'Payment confirmation is still pending. This page will refresh automatically.',

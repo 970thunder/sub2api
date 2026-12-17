@@ -566,7 +566,12 @@ watch(tabs, (available) => {
 })
 
 const visibleMethods = computed(() => getVisibleMethods(checkout.value.methods))
-const enabledMethods = computed(() => Object.keys(visibleMethods.value))
+const enabledMethods = computed(() => Object.keys(visibleMethods.value).filter(
+  type => activeTab.value !== 'subscription' || type !== 'aipay',
+))
+watch(enabledMethods, methods => {
+  if (!methods.includes(selectedMethod.value)) selectedMethod.value = methods[0] || ''
+})
 const validAmount = computed(() => amount.value ?? 0)
 const balanceRechargeMultiplier = computed(() => {
   const multiplier = checkout.value.balance_recharge_multiplier
@@ -758,6 +763,7 @@ const subMethodOptions = computed<PaymentMethodOption[]>(() => {
 
 const canSubmitSubscription = computed(() =>
   selectedPlan.value !== null
+    && !!selectedMethod.value && selectedMethod.value !== 'aipay'
     && amountFitsMethod(subTotalAmount.value, selectedMethod.value)
     && selectedLimit.value?.available !== false
 )
@@ -828,7 +834,7 @@ async function handleSubmitRecharge() {
 }
 
 async function confirmSubscribe() {
-  if (!selectedPlan.value || submitting.value) return
+  if (!selectedPlan.value || !canSubmitSubscription.value || submitting.value) return
   await createOrder(selectedPlan.value.price, 'subscription', selectedPlan.value.id)
 }
 
@@ -1051,7 +1057,7 @@ function shouldFallbackToDesktopQr(err: unknown, paymentMethod: string, attempte
       || normalizedMessage.includes('wechat_jsapi_unavailable')
   }
 
-  if (isBuiltInAlipayMethod(normalizedMethod)) {
+  if (normalizedMethod === 'alipay') {
     return reason === 'PAYMENT_GATEWAY_ERROR' || reason === 'UNHANDLED_PAYMENT_SCENARIO'
   }
 
@@ -1166,6 +1172,9 @@ onMounted(async () => {
   try {
     const res = await paymentAPI.getCheckoutInfo()
     checkout.value = res.data
+    if (globalMinAmount.value > 0 && globalMinAmount.value === globalMaxAmount.value) {
+      amount.value = globalMinAmount.value
+    }
     if (enabledMethods.value.length) {
       const order: readonly string[] = METHOD_ORDER
       const sorted = [...enabledMethods.value].sort((a, b) => {

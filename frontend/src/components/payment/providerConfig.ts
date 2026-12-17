@@ -147,6 +147,7 @@ export const PROVIDER_CONFIG_FIELDS: Record<string, ConfigFieldDef[]> = {
   ],
   aipay: [
     { key: 'appId', label: 'App ID', sensitive: false },
+    { key: 'sellerId', label: 'Seller ID (PID)', sensitive: false },
     { key: 'privateKey', label: '', sensitive: true },
     { key: 'publicKey', label: '', sensitive: true },
   ],

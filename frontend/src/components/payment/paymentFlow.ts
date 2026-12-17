@@ -102,8 +102,17 @@ export function normalizeVisibleMethod(method: string): VisiblePaymentMethod | '
   return normalized ?? ''
 }
 
-function isAlipayFlowMethod(method: string): boolean {
-  return method === 'alipay' || method === 'aipay'
+function isAIPayCheckout(raw: string): boolean {
+  try {
+    const url = new URL(raw)
+    return url.origin === 'https://openapi.alipay.com'
+      && !url.username && !url.password && url.pathname === '/gateway.do'
+      && url.searchParams.get('method') === 'alipay.trade.page.pay'
+      && url.searchParams.get('sign_type') === 'RSA2'
+      && !!url.searchParams.get('sign')
+  } catch {
+    return false
+  }
 }
 
 export function getVisibleMethods(methods: Record<string, MethodLimit>): Record<string, MethodLimit> {
@@ -128,7 +137,7 @@ export function buildCreateOrderPayload(input: BuildCreateOrderPayloadInput): Cr
   const normalizedOrigin = (input.origin || '').trim().replace(/\/+$/, '')
   // When forceQRCode is enabled for alipay, always tell the backend this is not a mobile
   // request so it generates a QR code instead of a mobile-redirect URL.
-  const effectiveMobile = (input.forceQRCode && !input.mobilePrecreateDeepLink && isAlipayFlowMethod(visibleMethod))
+  const effectiveMobile = (input.forceQRCode && !input.mobilePrecreateDeepLink && visibleMethod === 'alipay')
     ? false
     : input.isMobile
   const payload: CreateOrderRequest = {
@@ -176,6 +185,11 @@ export function decidePaymentLaunch(
     alipayMobilePrecreateDeepLink: result.alipay_mobile_precreate_deep_link === true,
   }, context.now)
 
+  if (visibleMethod === 'aipay') {
+    const valid = context.orderType === 'balance' && isAIPayCheckout(baseState.payUrl)
+    return { kind: valid ? 'redirect_waiting' : 'unhandled', paymentState: baseState, recovery: baseState }
+  }
+
   if (visibleMethod === 'airwallex' && baseState.clientSecret && baseState.intentId) {
     if (!context.airwallexRouteUrl) {
       return { kind: 'unhandled', paymentState: baseState, recovery: baseState }
@@ -211,7 +225,7 @@ export function decidePaymentLaunch(
   }
 
   if (
-    isAlipayFlowMethod(visibleMethod)
+    visibleMethod === 'alipay'
     && context.isMobile
     && baseState.alipayMobilePrecreateDeepLink
     && baseState.qrCode
@@ -222,7 +236,7 @@ export function decidePaymentLaunch(
   const normalizedPaymentMode = baseState.paymentMode.trim().toLowerCase()
   // When forceQRCode is on for alipay, treat the device as desktop so the mobile-redirect
   // branch is bypassed and we fall through to qr_waiting.
-  const effectiveMobile = (context.forceQRCode && !context.mobilePrecreateDeepLink && isAlipayFlowMethod(visibleMethod))
+  const effectiveMobile = (context.forceQRCode && !context.mobilePrecreateDeepLink && visibleMethod === 'alipay')
     ? false
     : context.isMobile
   const prefersRedirect = normalizedPaymentMode === 'redirect'
@@ -308,6 +322,10 @@ export function readPaymentRecoverySnapshot(
 
     const now = options.now ?? Date.now()
     const expiresAt = Date.parse(parsed.expiresAt)
+    if (parsed.paymentType === 'aipay'
+      && (parsed.orderType !== 'balance' || !Number.isFinite(expiresAt) || !isAIPayCheckout(parsed.payUrl))) {
+      return null
+    }
     if (Number.isFinite(expiresAt) && expiresAt <= now) {
       return null
     }
