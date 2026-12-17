@@ -404,6 +404,7 @@ export default {
       requestRefund: '申请退款',
     },
     result: {
+      title: '支付结果',
       success: '支付成功',
       creditPending: '已支付，余额入账中',
       creditPendingHint: '请勿重复付款。如余额未更新，请在「我的订单」查看进度或联系管理员。',

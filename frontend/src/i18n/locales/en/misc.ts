@@ -380,6 +380,7 @@ export default {
       requestRefund: 'Request Refund',
     },
     result: {
+      title: 'Payment result',
       success: 'Payment Successful',
       creditPending: 'Payment received, credit pending',
       creditPendingHint: 'Do not pay again. Check My Orders or contact an administrator if your balance does not update.',
