@@ -172,6 +172,9 @@ func expectedNotificationProviderKey(registry *payment.Registry, orderPaymentTyp
 			return key
 		}
 	}
+	if strings.TrimSpace(orderPaymentType) == payment.TypeAIPay {
+		return payment.TypeAIPay
+	}
 	return strings.TrimSpace(orderPaymentType)
 }
 

@@ -12,13 +12,14 @@ export const PAYMENT_RECOVERY_STORAGE_KEY = 'payment.recovery.current'
 const VISIBLE_METHOD_ALIASES = {
   alipay: 'alipay',
   alipay_direct: 'alipay',
+  aipay: 'aipay',
   wxpay: 'wxpay',
   wxpay_direct: 'wxpay',
   stripe: 'stripe',
   airwallex: 'airwallex',
 } as const
 
-export type VisiblePaymentMethod = 'alipay' | 'wxpay' | 'stripe' | 'airwallex'
+export type VisiblePaymentMethod = 'alipay' | 'aipay' | 'wxpay' | 'stripe' | 'airwallex'
 export type StripeVisibleMethod = 'alipay' | 'wechat_pay'
 export type PaymentLaunchKind =
   | 'qr_waiting'
@@ -101,6 +102,10 @@ export function normalizeVisibleMethod(method: string): VisiblePaymentMethod | '
   return normalized ?? ''
 }
 
+function isAlipayFlowMethod(method: string): boolean {
+  return method === 'alipay' || method === 'aipay'
+}
+
 export function getVisibleMethods(methods: Record<string, MethodLimit>): Record<string, MethodLimit> {
   const visible: Record<string, MethodLimit> = {}
 
@@ -123,7 +128,7 @@ export function buildCreateOrderPayload(input: BuildCreateOrderPayloadInput): Cr
   const normalizedOrigin = (input.origin || '').trim().replace(/\/+$/, '')
   // When forceQRCode is enabled for alipay, always tell the backend this is not a mobile
   // request so it generates a QR code instead of a mobile-redirect URL.
-  const effectiveMobile = (input.forceQRCode && !input.mobilePrecreateDeepLink && visibleMethod === 'alipay')
+  const effectiveMobile = (input.forceQRCode && !input.mobilePrecreateDeepLink && isAlipayFlowMethod(visibleMethod))
     ? false
     : input.isMobile
   const payload: CreateOrderRequest = {
@@ -206,7 +211,7 @@ export function decidePaymentLaunch(
   }
 
   if (
-    visibleMethod === 'alipay'
+    isAlipayFlowMethod(visibleMethod)
     && context.isMobile
     && baseState.alipayMobilePrecreateDeepLink
     && baseState.qrCode
@@ -217,7 +222,7 @@ export function decidePaymentLaunch(
   const normalizedPaymentMode = baseState.paymentMode.trim().toLowerCase()
   // When forceQRCode is on for alipay, treat the device as desktop so the mobile-redirect
   // branch is bypassed and we fall through to qr_waiting.
-  const effectiveMobile = (context.forceQRCode && !context.mobilePrecreateDeepLink && visibleMethod === 'alipay')
+  const effectiveMobile = (context.forceQRCode && !context.mobilePrecreateDeepLink && isAlipayFlowMethod(visibleMethod))
     ? false
     : context.isMobile
   const prefersRedirect = normalizedPaymentMode === 'redirect'

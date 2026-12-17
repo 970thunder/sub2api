@@ -167,6 +167,12 @@ func TestExtractOutTradeNo(t *testing.T) {
 			want:        "sub2_456",
 		},
 		{
+			name:        "AI付 query payload is isolated",
+			providerKey: payment.TypeAIPay,
+			rawBody:     "notify_time=2026-04-20+12%3A00%3A00&out_trade_no=sub2_aipay_456",
+			want:        "sub2_aipay_456",
+		},
+		{
 			name:        "unknown provider",
 			providerKey: "wxpay",
 			rawBody:     "{}",

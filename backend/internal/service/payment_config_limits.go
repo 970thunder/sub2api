@@ -50,7 +50,7 @@ func (s *PaymentConfigService) pcApplyEnabledVisibleMethodInstances(ctx context.
 		filtered[paymentType] = groupedInstances
 	}
 
-	for _, method := range []string{payment.TypeAlipay, payment.TypeWxpay} {
+	for _, method := range []string{payment.TypeAlipay, payment.TypeAIPay, payment.TypeWxpay} {
 		matching := filterEnabledVisibleMethodInstances(instances, method)
 		providerKey, err := s.resolveVisibleMethodProviderKey(ctx, method, matching)
 		if err != nil {
@@ -236,7 +236,7 @@ func pcGroupByPaymentType(instances []*dbent.PaymentProviderInstance) map[string
 			continue
 		}
 		for _, t := range splitTypes(inst.SupportedTypes) {
-			add(t, inst)
+			add(payment.GetBasePaymentType(t), inst)
 		}
 	}
 	return typeInstances

@@ -71,6 +71,12 @@ describe('getVisibleMethods', () => {
       usdt_trc20: methodLimit({ fee_rate: 1 }),
     })
   })
+
+  it('keeps AI付 as an independent visible method', () => {
+    expect(getVisibleMethods({ aipay: methodLimit({ single_min: 1 }) })).toEqual({
+      aipay: methodLimit({ single_min: 1 }),
+    })
+  })
 })
 
 describe('decidePaymentLaunch', () => {
@@ -309,6 +315,17 @@ describe('buildCreateOrderPayload', () => {
       is_mobile: true,
       payment_source: 'hosted_redirect',
     })
+  })
+
+  it('preserves AI付 as a separate order method', () => {
+    expect(buildCreateOrderPayload({
+      amount: 10,
+      paymentType: 'aipay',
+      orderType: 'balance',
+      origin: 'https://app.example.com',
+      isMobile: false,
+      isWechatBrowser: false,
+    })).toMatchObject({ payment_type: 'aipay', order_type: 'balance' })
   })
 
   it('uses WeChat in-app resume source for visible WeChat payments in the WeChat browser', () => {

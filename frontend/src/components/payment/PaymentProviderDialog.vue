@@ -339,7 +339,7 @@ function defaultPaymentMode(providerKey: string): string {
 /** Provider keys whose admin UI exposes a payment_mode selector.
  * Other providers always send payment_mode = ''. */
 function providerSupportsPaymentMode(providerKey: string): boolean {
-  return providerKey === 'easypay' || providerKey === 'alipay'
+  return providerKey === 'easypay' || providerKey === 'alipay' || providerKey === 'aipay'
 }
 
 /** Allowed payment_mode values per provider. Used to coerce DB values
@@ -348,7 +348,7 @@ function isValidPaymentMode(providerKey: string, mode: string): boolean {
   if (providerKey === 'easypay') {
     return mode === PAYMENT_MODE_QRCODE || mode === PAYMENT_MODE_POPUP
   }
-  if (providerKey === 'alipay') {
+  if (providerKey === 'alipay' || providerKey === 'aipay') {
     return mode === '' || mode === PAYMENT_MODE_REDIRECT
   }
   return mode === ''
@@ -434,7 +434,7 @@ const callbackPaths = computed(() => PROVIDER_CALLBACK_PATHS[form.provider_key] 
 const supportsPaymentMode = computed(() => providerSupportsPaymentMode(form.provider_key))
 
 const paymentModeOptions = computed(() => {
-  if (form.provider_key === 'alipay') {
+  if (form.provider_key === 'alipay' || form.provider_key === 'aipay') {
     // For Alipay official: "" = default (precreate → page.pay fallback);
     // "redirect" = always open the Alipay checkout page in a new tab.
     return [
@@ -477,7 +477,7 @@ const resolvedFields = computed(() => {
 })
 
 const paymentGuide = computed<PaymentGuide | null>(() => {
-  if (form.provider_key === 'alipay') {
+  if (form.provider_key === 'alipay' || form.provider_key === 'aipay') {
     return {
       summary: t('admin.settings.payment.alipayGuideSummary'),
       items: [

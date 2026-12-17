@@ -308,6 +308,7 @@ export default {
     methods: {
       easypay: 'EasyPay',
       alipay: 'Alipay',
+      aipay: 'AI Pay',
       wxpay: 'WeChat Pay',
       stripe: 'Stripe',
       airwallex: 'Airwallex',

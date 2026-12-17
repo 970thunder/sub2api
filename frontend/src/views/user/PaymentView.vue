@@ -846,7 +846,7 @@ async function createOrder(orderAmount: number, orderType: OrderType, planId?: n
       origin: typeof window !== 'undefined' ? window.location.origin : '',
       isMobile: isMobileDevice(),
       isWechatBrowser: typeof window !== 'undefined' && /MicroMessenger/i.test(window.navigator.userAgent),
-      forceQRCode: !!(checkout.value.alipay_force_qrcode && normalizeVisibleMethod(requestType) === 'alipay'),
+      forceQRCode: !!(checkout.value.alipay_force_qrcode && isBuiltInAlipayMethod(normalizeVisibleMethod(requestType))),
       mobilePrecreateDeepLink: checkout.value.alipay_mobile_precreate_deep_link === true,
     })
     if (options.openid) {
@@ -894,7 +894,7 @@ async function createOrder(orderAmount: number, orderType: OrderType, planId?: n
       orderType,
       isMobile: isMobileDevice(),
       isWechatBrowser: typeof window !== 'undefined' && /MicroMessenger/i.test(window.navigator.userAgent),
-      forceQRCode: !!(checkout.value.alipay_force_qrcode && visibleMethod === 'alipay'),
+      forceQRCode: !!(checkout.value.alipay_force_qrcode && isBuiltInAlipayMethod(visibleMethod)),
       mobilePrecreateDeepLink: checkout.value.alipay_mobile_precreate_deep_link === true,
       stripePopupUrl: stripeRouteUrl,
       stripeRouteUrl,
@@ -1051,7 +1051,7 @@ function shouldFallbackToDesktopQr(err: unknown, paymentMethod: string, attempte
       || normalizedMessage.includes('wechat_jsapi_unavailable')
   }
 
-  if (normalizedMethod === 'alipay') {
+  if (isBuiltInAlipayMethod(normalizedMethod)) {
     return reason === 'PAYMENT_GATEWAY_ERROR' || reason === 'UNHANDLED_PAYMENT_SCENARIO'
   }
 

@@ -29,6 +29,9 @@ func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest
 	if normalized := NormalizeVisibleMethod(req.PaymentType); normalized != "" {
 		req.PaymentType = normalized
 	}
+	if err := validateAIPayOrderType(req.PaymentType, req.OrderType); err != nil {
+		return nil, err
+	}
 	cfg, err := s.configService.GetPaymentConfig(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("get payment config: %w", err)
@@ -117,6 +120,13 @@ func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest
 		return nil, err
 	}
 	return resp, nil
+}
+
+func validateAIPayOrderType(paymentType, orderType string) error {
+	if paymentType == payment.TypeAIPay && orderType != payment.OrderTypeBalance {
+		return infraerrors.BadRequest("AIPAY_BALANCE_ONLY", "AI付 currently supports balance top-ups only")
+	}
+	return nil
 }
 
 func (s *PaymentService) validateOrderInput(ctx context.Context, req CreateOrderRequest, cfg *PaymentConfig) (*dbent.SubscriptionPlan, error) {
@@ -297,7 +307,7 @@ func buildPaymentOrderProviderSnapshot(sel *payment.InstanceSelection, req Creat
 		}
 		snapshot["currency"] = payment.DefaultPaymentCurrency
 	}
-	if providerKey == payment.TypeAlipay {
+	if providerKey == payment.TypeAlipay || providerKey == payment.TypeAIPay {
 		if merchantAppID := strings.TrimSpace(sel.Config["appId"]); merchantAppID != "" {
 			snapshot["merchant_app_id"] = merchantAppID
 		}
@@ -503,7 +513,7 @@ func shouldUseAlipayMobilePrecreate(req CreateOrderRequest, cfg *PaymentConfig, 
 		cfg.AlipayMobilePrecreateDeepLink &&
 		req.IsMobile &&
 		sel != nil &&
-		strings.EqualFold(strings.TrimSpace(sel.ProviderKey), payment.TypeAlipay)
+		(strings.EqualFold(strings.TrimSpace(sel.ProviderKey), payment.TypeAlipay) || strings.EqualFold(strings.TrimSpace(sel.ProviderKey), payment.TypeAIPay))
 }
 
 func sanitizeCreatePaymentResponseDetails(pr *payment.CreatePaymentResponse) {

@@ -37,6 +37,14 @@ func TestValidateOrderInputKeepsBalanceDisabledSwitch(t *testing.T) {
 	require.Nil(t, plan)
 }
 
+func TestAIPayRejectsSubscriptionOrders(t *testing.T) {
+	err := validateAIPayOrderType(payment.TypeAIPay, payment.OrderTypeSubscription)
+	require.Error(t, err)
+	require.Equal(t, "AIPAY_BALANCE_ONLY", infraerrors.Reason(err))
+	require.NoError(t, validateAIPayOrderType(payment.TypeAIPay, payment.OrderTypeBalance))
+	require.NoError(t, validateAIPayOrderType(payment.TypeAlipay, payment.OrderTypeSubscription))
+}
+
 func TestFulfillmentRejectsUnknownOrderType(t *testing.T) {
 	ctx := context.Background()
 	client := newPaymentConfigServiceTestClient(t)

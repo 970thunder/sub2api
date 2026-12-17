@@ -49,6 +49,12 @@ func (h *PaymentWebhookHandler) AlipayNotify(c *gin.Context) {
 	h.handleNotify(c, payment.TypeAlipay)
 }
 
+// AIPayNotify handles AI付 notifications using its isolated provider instances.
+// POST /api/v1/payment/webhook/aipay
+func (h *PaymentWebhookHandler) AIPayNotify(c *gin.Context) {
+	h.handleNotify(c, payment.TypeAIPay)
+}
+
 // WxpayNotify handles WeChat Pay payment notifications.
 // POST /api/v1/payment/webhook/wxpay
 func (h *PaymentWebhookHandler) WxpayNotify(c *gin.Context) {
@@ -156,7 +162,7 @@ func (h *PaymentWebhookHandler) handleNotify(c *gin.Context, providerKey string)
 // This allows looking up the correct provider instance before verification.
 func extractOutTradeNo(rawBody, providerKey string) string {
 	switch providerKey {
-	case payment.TypeEasyPay, payment.TypeAlipay:
+	case payment.TypeEasyPay, payment.TypeAlipay, payment.TypeAIPay:
 		values, err := url.ParseQuery(rawBody)
 		if err == nil {
 			return values.Get("out_trade_no")

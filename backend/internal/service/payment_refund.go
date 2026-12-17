@@ -148,6 +148,9 @@ func psLegacyOrderMatchesInstance(orderPaymentType string, inst *dbent.PaymentPr
 	if instanceProviderKey == payment.TypeStripe {
 		return false
 	}
+	if baseType == payment.TypeAIPay {
+		return instanceProviderKey == payment.TypeAIPay
+	}
 	if instanceProviderKey == baseType {
 		return true
 	}
