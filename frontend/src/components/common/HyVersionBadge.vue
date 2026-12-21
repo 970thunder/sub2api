@@ -28,8 +28,8 @@
             <a class="inline-flex items-center gap-1 py-2 text-primary-700 hover:underline dark:text-primary-300" :href="releases" target="_blank" rel="noopener noreferrer">
               {{ t('version.viewChangelog') }}<Icon name="externalLink" size="xs" />
             </a>
-            <button type="button" class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-gray-900 px-3 py-2 font-medium text-white hover:bg-gray-700 disabled:opacity-60 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
-              :disabled="app.versionLoading" @click="app.fetchVersion(true)">
+            <button type="button" class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-gray-900 px-3 py-2 font-medium text-white hover:bg-gray-700 aria-disabled:opacity-60 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
+              :aria-disabled="app.versionLoading" @click="!app.versionLoading && app.fetchVersion(true)">
               <Icon name="refresh" size="xs" :class="{ 'motion-safe:animate-spin': app.versionLoading }" />{{ t('version.hyCheck') }}
             </button>
           </div>
