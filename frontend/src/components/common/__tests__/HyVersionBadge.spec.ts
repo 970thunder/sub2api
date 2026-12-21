@@ -30,8 +30,10 @@ describe('HyModel version menu', () => {
     expect(w.findAll('section button')).toHaveLength(1)
     await w.get('section button').trigger('click')
     expect(app.fetchVersion).toHaveBeenCalledWith(true)
-    await w.get('section').trigger('keydown.esc')
-    expect(w.find('section').exists()).toBe(false)
+    w.get('section button').element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await w.vm.$nextTick()
+    expect(w.get('button').attributes('aria-expanded')).toBe('false')
+    await vi.waitFor(() => expect(w.find('section').exists()).toBe(false))
   })
   it('does not present failed checks as current', async () => {
     app.versionWarning = true
