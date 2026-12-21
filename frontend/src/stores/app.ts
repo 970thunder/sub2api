@@ -37,6 +37,7 @@ export const useAppStore = defineStore('app', () => {
   let publicSettingsRequest: Promise<PublicSettings | null> | null = null
 
   // Version cache state
+  const versionWarning = ref(false)
   const versionLoaded = ref<boolean>(false)
   const versionLoading = ref<boolean>(false)
   const currentVersion = ref<string>('')
@@ -262,6 +263,7 @@ export const useAppStore = defineStore('app', () => {
     versionLoading.value = true
     try {
       const data = await checkUpdatesAPI(force)
+      versionWarning.value = Boolean(data.warning)
       currentVersion.value = data.current_version
       latestVersion.value = data.latest_version
       hasUpdate.value = data.has_update
@@ -270,6 +272,7 @@ export const useAppStore = defineStore('app', () => {
       versionLoaded.value = true
       return data
     } catch (error) {
+      versionWarning.value = true
       console.error('Failed to fetch version:', error)
       return null
     } finally {
@@ -457,6 +460,7 @@ export const useAppStore = defineStore('app', () => {
     cachedPublicSettings,
 
     // Version state
+    versionWarning,
     versionLoaded,
     versionLoading,
     currentVersion,

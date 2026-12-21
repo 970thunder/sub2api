@@ -19,6 +19,15 @@ export default {
 
   // Version Badge
   version: {
+    hyTitle: '版本管理',
+    hyProtected: '定制保护',
+    hyUpstream: '上游版本',
+    hySynced: '已跟进当前上游版本',
+    hyPending: '发现新版本，待合并',
+    hyChecking: '正在检查上游版本…',
+    hyUnavailable: '暂时无法确认上游版本，请稍后重试',
+    hyCheck: '检查上游更新',
+    hyHint: '仅检查官方发布。升级和回退均通过验证后的 HyModel 镜像完成，保留本站定制功能。',
     currentVersion: '当前版本',
     latestVersion: '最新版本',
     upToDate: '已是最新版本',

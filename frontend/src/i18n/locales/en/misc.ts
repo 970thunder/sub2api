@@ -19,6 +19,15 @@ export default {
 
   // Version Badge
   version: {
+    hyTitle: 'Versions',
+    hyProtected: 'Protected',
+    hyUpstream: 'Upstream',
+    hySynced: 'Up to date with upstream',
+    hyPending: 'New release awaiting merge',
+    hyChecking: 'Checking upstream…',
+    hyUnavailable: 'Unable to confirm the latest version. Try again later.',
+    hyCheck: 'Check upstream',
+    hyHint: 'Read-only release check. Use a tested HyModel image for upgrades and rollbacks to preserve customizations.',
     currentVersion: 'Current Version',
     latestVersion: 'Latest Version',
     upToDate: "You're running the latest version.",

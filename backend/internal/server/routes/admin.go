@@ -679,14 +679,20 @@ func registerBackupRoutes(admin *gin.RouterGroup, h *handler.Handlers, stepUpAut
 	}
 }
 
+// HyModel ships as a complete custom image. Keep even legacy dashboard
+// clients from swapping in upstream binaries or a container-local backup.
+func rejectHyBinaryReplacement(c *gin.Context) {
+	response.ErrorWithDetails(c, 403, "HyModel requires a tested custom image for upgrades and rollbacks.", "HYMODEL_RELEASE_PROTECTED", nil)
+}
+
 func registerSystemRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 	system := admin.Group("/system")
 	{
 		system.GET("/version", h.Admin.System.GetVersion)
 		system.GET("/check-updates", h.Admin.System.CheckUpdates)
-		system.GET("/rollback-versions", h.Admin.System.GetRollbackVersions)
-		system.POST("/update", h.Admin.System.PerformUpdate)
-		system.POST("/rollback", h.Admin.System.Rollback)
+		system.GET("/rollback-versions", rejectHyBinaryReplacement)
+		system.POST("/update", rejectHyBinaryReplacement)
+		system.POST("/rollback", rejectHyBinaryReplacement)
 		system.POST("/restart", h.Admin.System.RestartService)
 	}
 }
