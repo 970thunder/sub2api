@@ -1,8 +1,8 @@
 import type { CostRow } from '@/api/admin/upstreamCosts'
 
-// NUMERIC(20,10) × NUMERIC(10,4). Keep the sign of even sub-cent differences
+// 10 price decimals + 9 declared rate decimals + 1 Hub conversion decimal. Keep the sign of even sub-cent differences
 // when summing rows with different snapshots and rounding for display.
-const places = 14
+const places = 20
 export function units(value: string) {
   const [whole, fraction = ''] = value.split('.')
   return BigInt(whole + fraction.padEnd(places, '0'))
@@ -10,7 +10,7 @@ export function units(value: string) {
 export function amount(value: bigint) {
   const n = Number(value) / 10 ** places
   return '$' + n.toLocaleString('en-US', {
-    minimumFractionDigits: 2, maximumFractionDigits: n && Math.abs(n) < 0.01 ? 14 : 4
+    minimumFractionDigits: 2, maximumFractionDigits: n && Math.abs(n) < 0.01 ? places : 4
   })
 }
 
@@ -18,7 +18,7 @@ export const dimensions = ['host', 'model', 'day', 'group', 'account', 'rates'] 
 export type Dimension = typeof dimensions[number]
 export function total() {
   return {
-    requests: 0, tokens: 0, unchecked: 0, fallback: 0, adjusted: 0,
+    requests: 0, tokens: 0, unchecked: 0, fallback: 0, adjusted: 0, history: 0, snapshot: 0,
     base: BigInt(0), original: BigInt(0), cost: BigInt(0), matched: BigInt(0),
     charged: BigInt(0), gap: BigInt(0)
   }
@@ -29,7 +29,10 @@ export function add(t: Total, row: CostRow) {
   t.tokens += row.tokens
   t.fallback += row.fallback
   t.unchecked += row.unchecked
-  if (row.factor !== row.rate) t.adjusted += row.requests
+  const priced = row.requests - row.unchecked
+  if (row.conversion === 0.1) t.adjusted += priced
+  if (row.source === 'snapshot') t.snapshot += priced
+  if (row.source === 'history') t.history += priced
   t.base += units(row.base)
   t.original += units(row.original)
   t.cost += units(row.cost)
@@ -44,7 +47,7 @@ export function groupCosts(rows: CostRow[], dimension: Dimension, wallet: boolea
   for (const row of rows) {
     const key = JSON.stringify({
       host: row.host, day: row.day, model: row.model, account: row.account_id, group: row.group_id,
-      rates: [row.host, row.account_id, row.group_id, row.requested, row.model, row.user_rate, row.rate, row.factor]
+      rates: [row.host, row.account_id, row.group_id, row.requested, row.model, row.user_rate, row.rate, row.declared_rate, row.conversion, row.source]
     }[dimension])
     let bucket = buckets.get(key)
     if (!bucket) {

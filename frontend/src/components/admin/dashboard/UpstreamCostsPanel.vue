@@ -143,7 +143,7 @@ function drill(r: CostRow) {
           </div>
           <div class="stat">
             {{ label('cost') }}<strong>{{ cost(totals) }}</strong>
-            <span>{{ label('original') }} {{ amount(totals.original) }}</span>
+            <span>{{ label('coverage', { n: count(totals.requests - totals.unchecked), total: count(totals.requests) }) }}</span>
           </div>
           <template v-if="wallet">
             <div class="stat">
@@ -162,6 +162,8 @@ function drill(r: CostRow) {
         </div>
         <div class="space-y-1">
           <p v-if="!wallet">{{ label('noMargin') }}</p>
+          <p v-if="totals.history" class="warn">{{ label('historyNote', {n: count(totals.history)}) }}</p>
+          <p v-if="totals.snapshot">{{ label('snapshotNote', {n: count(totals.snapshot)}) }}</p>
           <p v-if="totals.unchecked" class="warn">{{ label('unchecked', {n: count(totals.unchecked)}) }}</p>
           <p v-if="totals.fallback">{{ label('fallback', {n: count(totals.fallback)}) }}</p>
           <p v-if="totals.adjusted">{{ label('adjusted', {n: count(totals.adjusted)}) }}</p>
@@ -194,7 +196,13 @@ function drill(r: CostRow) {
                   <template v-else>{{ title(first) }}</template>
                   <template v-if="dimension === 'rates'">
                     <p>{{ first.host || label('unknown') }} · {{ name(first.account_name, first.account_id) }} · {{ name(first.group_name, first.group_id) }}</p>
-                    <p>{{ label('rateInfo', { user: first.user_rate, rate: first.rate, factor: first.factor }) }}</p>
+                    <p>{{ label('rateInfo', { user: first.user_rate, rate: first.rate }) }}</p>
+                    <p :class="{warn: first.source !== 'snapshot'}">
+                      {{ label(first.source) }}
+                      <template v-if="first.declared_rate && first.factor">
+                        · {{ label('equation', { declared: first.declared_rate, conversion: first.conversion, factor: first.factor }) }}
+                      </template>
+                    </p>
                   </template>
                   <p v-if="stats.fallback" :class="{warn: stats.fallback === stats.requests}">{{ label('fallbackCount', {n: count(stats.fallback)}) }}</p>
                   <p v-if="stats.unchecked" class="warn">{{ label('warnings', {n: count(stats.unchecked)}) }}</p>

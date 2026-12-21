@@ -10,13 +10,13 @@ vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (s: string) => s.split('.').po
 const base: CostRow = {
   day: '2025-12-31', host: 'hubway.cc', account_id: 2, account_name: 'Hub A',
   group_id: 7, group_name: 'Group A', scope: 'wallet', model: 'Model-A', requested: 'Alias',
-  requests: 1, tokens: 50, unchecked: 0, fallback: 0, rate: 10, user_rate: 0.08, factor: 0.1,
+  requests: 1, tokens: 50, unchecked: 0, fallback: 0, rate: 10, user_rate: 0.08, factor: 0.1, declared_rate: 1, conversion: 0.1, source: 'snapshot',
   charged: '0.8', matched: '0.8', base: '10', original: '100', cost: '1'
 }
 const response = {
   as_of: '2026-01-01', since: '2025-12-01', overflow: false,
   rows: [base, { ...base, scope: 'admin', cost: '300' },
-    { ...base, host: 'b.test', charged: '4', matched: '4', cost: '1' }]
+    { ...base, host: 'b.test', conversion: 1, factor: 1, source: 'history', charged: '4', matched: '4', cost: '1' }]
 }
 beforeEach(() => get.mockReset().mockResolvedValue(response))
 
@@ -30,12 +30,14 @@ it('uses decimal amounts, excludes unmatched charges and groups by snapshot', ()
   expect(groups).toHaveLength(2)
   expect(summary.gap).toBe(units('-0.00000000000001'))
   expect(summary.unchecked).toBe(1)
-  expect(summary.adjusted).toBe(3)
+  expect(summary.adjusted).toBe(2)
   expect(summary.tokens).toBe(150)
 })
 it('shows worst spread first and drills down locally without applying the rate twice', async () => {
   const w = mount(UpstreamCostsPanel)
   await flushPromises()
+  expect(w.text()).toContain('historyNote')
+  expect(w.text()).toContain('snapshotNote')
   expect(w.get('tbody tr').text()).toContain('hubway.cc')
   expect(w.get('tbody tr').text()).toContain('$-0.20')
   expect(w.get('tbody tr').text()).toContain('1.250×')
@@ -45,6 +47,7 @@ it('shows worst spread first and drills down locally without applying the rate t
   expect(w.get('tbody').text()).toContain('Alias → Model-A')
   expect(w.get('tbody').text()).toContain('Hub A #2')
   expect(w.get('tbody').text()).toContain('Group A #7')
+  expect(w.get('tbody').text()).toContain('equation')
   await w.get('select[aria-label="scope"]').setValue('admin')
   expect(w.text()).toContain('$300.00')
   expect(w.text()).not.toContain('margin')
@@ -97,4 +100,18 @@ it('can isolate requests with account pricing without a second query', async () 
   expect(w.text()).toContain('hubway.cc')
   expect(get).toHaveBeenCalledTimes(1)
   w.unmount()
+})
+
+it('separates historical and captured rates and preserves the smallest Hub amount', () => {
+  const { groups, summary } = groupCosts([
+    { ...base, cost: '0.00000000000000000001' },
+    { ...base, source: 'history', cost: '0.01' },
+    { ...base, source: 'unavailable', unchecked: 1, factor: null, declared_rate: null, cost: '0', matched: '0' }
+  ], 'rates', true)
+  expect(groups).toHaveLength(3)
+  expect(summary.cost).toBe(units('0.01') + BigInt(1))
+  expect(summary.history).toBe(1)
+  expect(summary.snapshot).toBe(1)
+  expect(summary.adjusted).toBe(2)
+  expect(summary.unchecked).toBe(1)
 })

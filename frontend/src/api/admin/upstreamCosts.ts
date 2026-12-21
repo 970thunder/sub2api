@@ -13,7 +13,10 @@ export interface CostRow {
   model: string
   rate: number
   user_rate: number
-  factor: number
+  declared_rate: number | null
+  conversion: number
+  source: 'snapshot' | 'history' | 'unavailable'
+  factor: number | null
   requests: number
   tokens: number
   fallback: number
