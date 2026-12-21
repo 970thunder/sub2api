@@ -1375,6 +1375,9 @@ function handleToolbarRefresh() {
               <span class="text-gray-400">ms</span>
             </div>
           </div>
+          <div v-if="overview?.ttft_sample_count != null && ttftP50Ms != null" class="mt-1 text-[11px] text-gray-500 dark:text-dark-400">
+            {{ t('admin.ops.outputTpsSamples', { count: overview.ttft_sample_count }) }}
+          </div>
         </div>
 
         <!-- Card 3: Request Errors -->

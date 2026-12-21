@@ -20,3 +20,6 @@ backend/migrations/*.sql text eol=lf
 
 # Dockerfile
 Dockerfile text eol=lf
+
+# Preserve original CRLF bytes used by deployed HyModel databases.
+backend/migrations/253_aipay_trade_identity.sql -text

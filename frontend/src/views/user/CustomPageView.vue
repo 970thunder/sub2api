@@ -1,7 +1,74 @@
 <template>
   <AppLayout>
-    <div class="custom-page-layout">
-      <div class="card flex-1 min-h-0 overflow-hidden">
+    <div class="custom-page-layout" :class="{ 'has-qq-group': qqGroupShare }">
+      <section v-if="qqGroupShare" class="qq-group-page">
+        <div class="qq-group-shell">
+          <div class="qq-group-main">
+            <header class="qq-group-header">
+              <span class="qq-brand-mark">HY</span>
+              <span class="qq-brand-name">HyModel</span>
+              <span class="qq-header-rule"></span>
+              <span class="qq-header-label">COMMUNITY / QQ GROUP</span>
+            </header>
+
+            <div class="qq-group-profile">
+              <div class="qq-group-avatar" aria-hidden="true"><span>GPT</span></div>
+              <div class="qq-group-title-block">
+                <p class="qq-overline"><span class="qq-status-dot"></span>{{ t('customPage.qqGroupBadge') }}</p>
+                <h1>{{ qqGroupShare.name }}</h1>
+                <p class="qq-group-subtitle">{{ t('customPage.qqGroupSubtitle') }}</p>
+              </div>
+            </div>
+
+            <div class="qq-group-facts">
+              <span>{{ t('customPage.qqGroupNumber') }}</span>
+              <strong>{{ qqGroupShare.groupCode }}</strong>
+              <button
+                class="qq-copy-button"
+                type="button"
+                @click="copyGroupCode"
+              >
+                <Icon :name="copiedGroupCode ? 'check' : 'copy'" size="sm" />
+                <span aria-live="polite">{{ copiedGroupCode ? t('customPage.qqCopied') : t('customPage.qqCopy') }}</span>
+              </button>
+            </div>
+
+            <div class="qq-group-guide">
+              <strong>{{ t('customPage.qqJoinStep') }}</strong>
+              <p>{{ t('customPage.qqJoinStepDesc') }}</p>
+            </div>
+
+            <a class="qq-join-button" :href="qqGroupShare.inviteUrl" target="_blank" rel="noopener noreferrer">
+              <span>{{ t('customPage.qqOpenInvite') }}</span>
+              <Icon name="externalLink" size="sm" />
+            </a>
+            <p class="qq-group-footnote">{{ t('customPage.qqInviteFootnote') }}</p>
+          </div>
+
+          <aside class="qq-group-qr-panel" :aria-label="t('customPage.qqQrLabel')">
+            <div class="qq-qr-orbit qq-qr-orbit-back" aria-hidden="true"></div>
+            <div class="qq-qr-orbit qq-qr-orbit-front" aria-hidden="true"></div>
+            <div class="qq-qr-heading">
+              <span class="qq-qr-kicker">SCAN TO JOIN</span>
+              <span class="qq-qr-signal">{{ t('customPage.qqQrKicker') }}</span>
+            </div>
+            <div class="qq-real-qr-frame">
+              <div v-if="qqQrError" class="qq-qr-error" role="status">
+                <Icon name="ban" size="lg" />
+                <span>{{ t('customPage.qqQrError') }}</span>
+              </div>
+              <div v-else-if="!qqGroupQrCode" class="qq-qr-loading" :aria-label="t('customPage.qqQrLoading')">
+                <span class="qq-qr-loading-mark"></span>
+              </div>
+              <img v-else :src="qqGroupQrCode" :alt="`${qqGroupShare.name} ${t('customPage.qqQrLabel')}`" />
+            </div>
+            <p class="qq-qr-instruction">{{ t('customPage.qqQrInstruction') }}<br /><strong>{{ t('customPage.qqApplyToJoin', { name: qqGroupShare.name }) }}</strong></p>
+            <div class="qq-qr-code-line"><span>{{ t('customPage.qqGroupCodeLabel') }}</span><strong>{{ qqGroupShare.groupCode }}</strong></div>
+          </aside>
+        </div>
+      </section>
+
+      <div v-else class="card flex-1 min-h-0 overflow-hidden">
         <div v-if="loading" class="flex h-full items-center justify-center py-12">
           <div
             class="h-8 w-8 animate-spin rounded-full border-2 border-primary-500 border-t-transparent"
@@ -139,6 +206,7 @@ import { buildApiUrl } from '@/api/client'
 import { buildEmbeddedUrl, detectTheme } from '@/utils/embedded-url'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
+import QRCode from 'qrcode'
 
 interface TocItem {
   id: string
@@ -159,8 +227,12 @@ const markdownContainer = ref<HTMLElement | null>(null)
 const tocItems = ref<TocItem[]>([])
 const tocVisible = ref(typeof window !== 'undefined' ? window.innerWidth > 768 : true)
 const activeHeadingId = ref('')
+const qqGroupQrCode = ref('')
+const qqQrError = ref(false)
+const copiedGroupCode = ref(false)
 let themeObserver: MutationObserver | null = null
 let markdownRequestVersion = 0
+let qqQrRequestVersion = 0
 
 const embedShell = ref<HTMLElement | null>(null)
 const openButton = ref<HTMLAnchorElement | null>(null)
@@ -241,6 +313,92 @@ const markdownSlug = computed(() => {
 })
 
 const isMarkdownMode = computed(() => !!markdownSlug.value)
+
+interface QQGroupShareInfo {
+  inviteUrl: string
+  groupCode: string
+  name: string
+}
+
+function readQQGroupCode(url: URL): string {
+  const directCode = url.searchParams.get('groupCode') || url.searchParams.get('group_code')
+  if (directCode && /^\d{5,12}$/.test(directCode)) return directCode
+
+  const payload = url.searchParams.get('busi_data')
+  if (!payload) return ''
+  try {
+    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/')
+    const paddedBase64 = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')
+    const binary = window.atob(paddedBase64)
+    const bytes = Uint8Array.from(binary, char => char.charCodeAt(0))
+    const decoded = JSON.parse(new TextDecoder().decode(bytes)) as { groupCode?: unknown }
+    return typeof decoded.groupCode === 'string' && /^\d{5,12}$/.test(decoded.groupCode)
+      ? decoded.groupCode
+      : ''
+  } catch {
+    return ''
+  }
+}
+
+function getQQGroupShareInfo(raw: string): QQGroupShareInfo | null {
+  try {
+    const url = new URL(raw)
+    if (url.protocol !== 'https:' || url.hostname !== 'qun.qq.com' || url.pathname !== '/universal-share/share') return null
+    const groupCode = readQQGroupCode(url)
+    if (!groupCode) return null
+
+    for (const key of ['user_id', 'token', 'theme', 'lang', 'ui_mode', 'src_host', 'src_url']) {
+      url.searchParams.delete(key)
+    }
+
+    const knownGroup = groupCode === '883955959'
+      ? { name: 'GPT杂货铺' }
+      : { name: 'QQ 交流群' }
+
+    return { inviteUrl: url.toString(), groupCode, ...knownGroup }
+  } catch {
+    return null
+  }
+}
+
+const qqGroupShare = computed(() => {
+  if (!menuItem.value || isMarkdownMode.value) return null
+  return getQQGroupShareInfo(menuItem.value.url)
+})
+const qqGroupInviteUrl = computed(() => qqGroupShare.value?.inviteUrl ?? '')
+
+watch(qqGroupInviteUrl, async (inviteUrl) => {
+  const requestVersion = ++qqQrRequestVersion
+  qqGroupQrCode.value = ''
+  qqQrError.value = false
+  if (!inviteUrl) return
+  try {
+    const dataUrl = await QRCode.toDataURL(inviteUrl, {
+      width: 320,
+      margin: 2,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#101828', light: '#ffffff' },
+    })
+    if (requestVersion === qqQrRequestVersion) qqGroupQrCode.value = dataUrl
+  } catch {
+    if (requestVersion === qqQrRequestVersion) {
+      qqGroupQrCode.value = ''
+      qqQrError.value = true
+    }
+  }
+}, { immediate: true })
+
+async function copyGroupCode() {
+  const groupCode = qqGroupShare.value?.groupCode
+  if (!groupCode) return
+  try {
+    await navigator.clipboard.writeText(groupCode)
+    copiedGroupCode.value = true
+    window.setTimeout(() => { copiedGroupCode.value = false }, 1800)
+  } catch {
+    copiedGroupCode.value = false
+  }
+}
 
 const embeddedUrl = computed(() => {
   if (!menuItem.value || isMarkdownMode.value) return ''
@@ -445,6 +603,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   markdownRequestVersion++
+  qqQrRequestVersion++
   if (themeObserver) {
     themeObserver.disconnect()
     themeObserver = null
@@ -456,6 +615,248 @@ onUnmounted(() => {
 .custom-page-layout {
   @apply flex flex-col;
   height: calc(100vh - 64px - 4rem);
+}
+
+.qq-group-page {
+  --qq-surface: #fff;
+  --qq-panel: #f6f8fc;
+  --qq-canvas: #edf3fa;
+  --qq-halo: rgb(255 148 90 / 15%);
+  --qq-ink: #152038;
+  --qq-muted: #526179;
+  --qq-rule: rgb(48 75 112 / 15%);
+  --qq-accent: #bb3d17;
+  --qq-action: #c83c16;
+  --qq-action-hover: #ad300f;
+  --qq-on-action: #fff;
+  --qq-shadow: 0 24px 70px -24px rgb(34 56 93 / 24%);
+  --qq-orbit: rgb(216 86 31 / 23%);
+  --qq-focus: #0369a1;
+  --qq-mono: ui-monospace, Consolas, monospace;
+
+  container-type: inline-size;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: clamp(16px, 3vw, 48px);
+  border-radius: 16px;
+  color: var(--qq-ink);
+  background:
+    radial-gradient(ellipse at 86% 12%, var(--qq-halo), transparent 49%),
+    radial-gradient(ellipse at 8% 95%, rgb(77 157 248 / 10%), transparent 48%),
+    var(--qq-canvas);
+}
+
+.dark .qq-group-page {
+  --qq-surface: #151f32;
+  --qq-panel: #1b2940;
+  --qq-canvas: #0c1628;
+  --qq-halo: rgb(255 126 86 / 11%);
+  --qq-ink: #f5f8ff;
+  --qq-muted: #afbed2;
+  --qq-rule: rgb(173 197 229 / 18%);
+  --qq-accent: #ff986c;
+  --qq-action: #ff865b;
+  --qq-action-hover: #ffa47b;
+  --qq-on-action: #24120c;
+  --qq-shadow: 0 24px 72px -20px rgb(0 5 17 / 55%);
+  --qq-orbit: rgb(255 158 109 / 24%);
+  --qq-focus: #7dd3fc;
+}
+
+.qq-group-shell {
+  display: grid;
+  flex: none;
+  width: min(100%, 1016px);
+  margin: auto;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--qq-rule);
+  border-radius: 28px 8px 28px 28px;
+  background: var(--qq-surface);
+  box-shadow: var(--qq-shadow);
+}
+
+.qq-group-main {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(24px, 4.5cqi, 46px);
+}
+
+.qq-group-header, .qq-group-profile, .qq-overline, .qq-group-facts,
+.qq-copy-button, .qq-join-button, .qq-qr-heading, .qq-qr-code-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.qq-brand-mark { color: var(--qq-accent); font: italic 950 23px/1 system-ui; letter-spacing: -.05em; }
+.qq-brand-name { font-size: 15px; font-weight: 750; }
+.qq-header-rule { height: 1px; flex: 1; margin-inline: 5px; background: var(--qq-rule); }
+.qq-header-label, .qq-qr-kicker, .qq-qr-code-line {
+  color: var(--qq-muted);
+  font: 500 11px/1.5 var(--qq-mono);
+  letter-spacing: .09em;
+}
+
+.qq-group-profile { gap: 20px; margin-block: clamp(28px, 6vh, 60px) 32px; }
+.qq-group-avatar {
+  position: relative;
+  display: grid;
+  width: 82px;
+  aspect-ratio: 1;
+  flex: none;
+  place-items: center;
+  border: 1px solid rgb(255 187 125 / 58%);
+  border-radius: 24px 7px 24px 24px;
+  color: #fff;
+  background: linear-gradient(145deg, #ff9541, #e83716 54%, #98201c);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 30%), 0 12px 26px rgb(224 74 35 / 18%);
+  transform: rotate(-3deg);
+}
+.qq-group-avatar::before { position: absolute; inset: 8px; border: 1px solid rgb(255 255 255 / 42%); border-radius: 17px 5px 17px 17px; content: ''; }
+.qq-group-avatar span { font-size: 18px; font-weight: 900; letter-spacing: .04em; }
+.qq-group-title-block { min-width: 0; }
+.qq-overline { gap: 7px; color: var(--qq-accent); font-size: 12px; font-weight: 650; }
+.qq-status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.qq-group-title-block h1 { margin: 5px 0 7px; color: var(--qq-ink); font-size: clamp(26px, 4cqi, 36px); font-weight: 760; line-height: 1.18; }
+.qq-group-subtitle, .qq-group-guide p, .qq-qr-instruction { color: var(--qq-muted); font-size: 14px; line-height: 1.65; }
+.qq-group-facts { flex-wrap: wrap; gap: 8px 16px; padding-block: 16px; border-block: 1px solid var(--qq-rule); }
+.qq-group-facts > span { color: var(--qq-muted); font-size: 13px; }
+.qq-group-facts > strong { font: 700 20px/1.3 var(--qq-mono); letter-spacing: .045em; }
+.qq-copy-button {
+  gap: 6px;
+  margin-left: auto;
+  padding: 0 12px;
+  min-height: 36px;
+  border: 1px solid var(--qq-rule);
+  border-radius: 10px;
+  color: var(--qq-ink);
+  background: var(--qq-panel);
+  font-size: 13px;
+}
+.qq-copy-button:hover { border-color: var(--qq-accent); color: var(--qq-accent); }
+.qq-group-guide { margin: 28px 0 32px; }
+.qq-group-guide strong, .qq-qr-instruction strong { color: var(--qq-ink); font-size: 16px; font-weight: 700; }
+.qq-group-guide p { margin-top: 6px; }
+.qq-join-button {
+  justify-content: space-between;
+  min-height: 52px;
+  padding: 0 22px;
+  border-radius: 999px;
+  color: var(--qq-on-action);
+  background: var(--qq-action);
+  box-shadow: 0 8px 21px -9px rgb(217 59 23 / 40%);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.qq-join-button:hover { color: var(--qq-on-action); background: var(--qq-action-hover); }
+.qq-copy-button:focus-visible, .qq-join-button:focus-visible { outline: 3px solid var(--qq-focus); outline-offset: 3px; }
+.qq-group-footnote { margin-top: 14px; color: var(--qq-muted); font-size: 12px; line-height: 1.65; }
+
+.qq-group-qr-panel {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: clamp(26px, 4cqi, 44px);
+  border-left: 1px solid var(--qq-rule);
+  background: radial-gradient(ellipse at 85% 12%, var(--qq-halo), transparent 65%), var(--qq-panel);
+}
+.qq-qr-heading, .qq-qr-code-line { width: min(100%, 305px); justify-content: space-between; }
+.qq-qr-heading { margin-bottom: 16px; }
+.qq-qr-signal { color: var(--qq-muted); font-size: 12px; }
+.qq-real-qr-frame {
+  display: grid;
+  width: min(305px, 100%);
+  aspect-ratio: 1;
+  place-items: center;
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px 6px 18px 18px;
+  background: #fff;
+  color-scheme: light;
+  box-shadow: 0 16px 38px -12px rgb(14 26 55 / 22%);
+}
+.qq-real-qr-frame img { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.qq-qr-loading-mark { display: block; width: 32px; height: 32px; border: 2px solid #ffdbc9; border-top-color: #c83c16; border-radius: 50%; }
+.qq-qr-error { display: grid; justify-items: center; gap: 12px; padding: 14px; color: #a43a25; font-size: 14px; line-height: 1.5; text-align: center; }
+.qq-qr-instruction { margin-top: 20px; text-align: center; }
+.qq-qr-code-line { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--qq-rule); }
+.qq-qr-code-line strong { color: var(--qq-ink); font-size: 13px; }
+.qq-qr-orbit { position: absolute; z-index: -1; width: 125%; height: 31%; border: 1px solid var(--qq-orbit); border-radius: 50%; transform: rotate(-32deg); pointer-events: none; }
+.qq-qr-orbit-back { top: 16%; right: -48%; }
+.qq-qr-orbit-front { bottom: 15%; left: -48%; }
+
+@keyframes qq-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: no-preference) {
+  .qq-qr-loading-mark { animation: qq-spin .8s linear infinite; }
+  .qq-copy-button, .qq-join-button { transition: color .18s, background-color .18s, border-color .18s, transform .18s; }
+  .qq-join-button:hover { transform: translateY(-2px); }
+  .qq-join-button:active, .qq-copy-button:active { transform: scale(.985); }
+}
+
+.custom-page-layout.has-qq-group {
+  /* AppHeader includes a 1px divider. Match the responsive main padding. */
+  --qq-main-padding: 2rem;
+  height: calc(100dvh - 65px - 2 * var(--qq-main-padding));
+}
+@media (max-width: 1023px) {
+  .custom-page-layout.has-qq-group { --qq-main-padding: 1.5rem; }
+  .qq-group-page { padding: 12px; }
+}
+@media (max-width: 767px) {
+  .custom-page-layout.has-qq-group { --qq-main-padding: 1rem; }
+  .qq-group-page { padding: 0; background: transparent; }
+}
+@media (max-height: 780px) {
+  .qq-group-page { padding-block: 0; }
+  .qq-group-main, .qq-group-qr-panel { padding-block: 22px; }
+  .qq-group-profile { margin-block: 28px 22px; }
+  .qq-group-guide { margin: 20px 0; }
+  .qq-qr-code-line { display: none; }
+}
+@container (max-width: 760px) {
+  .qq-group-main, .qq-group-qr-panel { padding-inline: 20px; }
+  .qq-group-avatar { width: 64px; border-radius: 19px 6px 19px 19px; }
+  .qq-group-avatar span { font-size: 15px; }
+  .qq-group-subtitle { font-size: 12px; }
+  .qq-group-facts { gap: 8px; }
+  .qq-group-facts > strong { font-size: 17px; }
+  .qq-group-profile { gap: 14px; }
+}
+@container (max-width: 635px) {
+  .qq-group-shell { width: min(100%, 520px); grid-template-columns: minmax(0, 1fr); border-radius: 20px 6px 20px 20px; }
+  .qq-group-main, .qq-group-qr-panel { padding: clamp(14px, 5cqi, 22px); }
+  .qq-group-profile { margin-block: 20px 16px; }
+  .qq-group-facts { padding-block: 10px; border-bottom: 0; }
+  .qq-copy-button { min-height: 40px; }
+  .qq-group-guide, .qq-qr-code-line, .qq-qr-heading { display: none; }
+  .qq-join-button { min-height: 46px; }
+  .qq-group-footnote { margin-top: 10px; }
+  .qq-group-qr-panel { border-top: 1px solid var(--qq-rule); border-left: 0; }
+  .qq-real-qr-frame { width: min(100%, clamp(236px, 35dvh, 305px)); }
+  .qq-qr-instruction { margin-top: 12px; }
+  @media (max-height: 800px) {
+    .qq-group-header, .qq-qr-instruction br, .qq-qr-instruction strong { display: none; }
+    .qq-group-profile { margin-top: 0; }
+    .qq-group-main, .qq-group-qr-panel { padding-block: 14px; }
+  }
+}
+@container (max-width: 360px) {
+  .qq-header-label { display: none; }
+  .qq-copy-button { padding-inline: 8px; }
+}
+@container (max-width: 320px) {
+  .qq-group-subtitle { display: none; }
+  .qq-group-facts > strong { font-size: 16px; }
 }
 
 .toc-sidebar {

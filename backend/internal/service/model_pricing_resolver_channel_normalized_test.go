@@ -111,6 +111,38 @@ func TestChannelPricing_ExactModelMatch(t *testing.T) {
 	require.InDelta(t, channelPricingExpectedChannelCost, log.InputCost, 1e-9)
 }
 
+func TestChannelPricing_DeepSeekFullPeakAliasUsesExactChannelPrice(t *testing.T) {
+	const groupID = int64(51)
+	model := "deepseek-v4.1-flash-1214-全峰"
+	pricing := ChannelModelPricing{
+		Platform:        PlatformDeepseek,
+		Models:          []string{model},
+		BillingMode:     BillingModeToken,
+		InputPrice:      float64Ptr(2e-6),
+		OutputPrice:     float64Ptr(8e-6),
+		CacheWritePrice: float64Ptr(0),
+		CacheReadPrice:  float64Ptr(4e-8),
+	}
+	channel := Channel{
+		ID:           3,
+		Status:       StatusActive,
+		ModelPricing: []ChannelModelPricing{pricing},
+		GroupIDs:     []int64{groupID},
+	}
+	service := &ChannelService{}
+	service.cache.Store(populateChannelCache([]Channel{channel}, map[int64]string{
+		groupID: PlatformDeepseek,
+	}))
+
+	matched := service.GetChannelModelPricing(context.Background(), groupID, model)
+	require.NotNil(t, matched)
+	require.Equal(t, pricing.Models, matched.Models)
+	require.InDelta(t, 2e-6, *matched.InputPrice, 1e-12)
+	require.InDelta(t, 8e-6, *matched.OutputPrice, 1e-12)
+	require.InDelta(t, 4e-8, *matched.CacheReadPrice, 1e-12)
+	require.Nil(t, service.GetChannelModelPricing(context.Background(), groupID, "deepseek-v4.1-flash-1214"))
+}
+
 // issue #5256 主回归：请求模型带 effort 后缀、渠道只配基名（无通配符）→ 仍应按渠道价计。
 // 修复前此处得到 0.2（官方兜底价）。
 func TestChannelPricing_SuffixedModelUsesNormalizedChannelPricing(t *testing.T) {

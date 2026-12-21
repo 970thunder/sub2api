@@ -297,6 +297,7 @@ func (s *openAIAccountRuntimeStats) size() int {
 }
 
 type defaultOpenAIAccountScheduler struct {
+	modelTTFT              *modelTTFTHistory
 	service                *OpenAIGatewayService
 	metrics                openAIAccountSchedulerMetrics
 	stats                  *openAIAccountRuntimeStats
@@ -374,9 +375,14 @@ func newDefaultOpenAIAccountScheduler(service *OpenAIGatewayService, stats *open
 	if stats == nil {
 		stats = newOpenAIAccountRuntimeStats()
 	}
+	var history *modelTTFTHistory
+	if service != nil && service.cfg != nil {
+		history = newModelTTFTHistory(service.cfg.Gateway.OpenAIModelTTFTGroups)
+	}
 	return &defaultOpenAIAccountScheduler{
-		service: service,
-		stats:   stats,
+		modelTTFT: history,
+		service:   service,
+		stats:     stats,
 	}
 }
 
@@ -917,6 +923,9 @@ func (s *defaultOpenAIAccountScheduler) buildOpenAIAccountLoadPlan(
 		return plan
 	}
 
+	if s.modelTTFT != nil {
+		s.modelTTFT.apply(req, candidates, time.Now())
+	}
 	minPriority, maxPriority := openAIAccountSchedulingPriority(candidates[0].account), openAIAccountSchedulingPriority(candidates[0].account)
 	maxWaiting := 1
 	loadRateSum := 0.0
@@ -2637,6 +2646,9 @@ func (s *OpenAIGatewayService) ReportOpenAIAccountScheduleResult(account *Accoun
 		return healthTripped
 	}
 	scheduler.ReportResult(accountID, success, firstTokenMs)
+	if d, ok := scheduler.(*defaultOpenAIAccountScheduler); ok && d.modelTTFT != nil && success && firstTokenMs != nil && account.IsOpenAI() && account.Type == AccountTypeAPIKey {
+		d.modelTTFT.observe(accountID, model, *firstTokenMs, time.Now())
+	}
 	return healthTripped
 }
 

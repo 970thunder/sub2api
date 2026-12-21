@@ -3,6 +3,7 @@ package service
 import "time"
 
 type OpsOpenAITokenStatsFilter struct {
+	ByAccount bool
 	TimeRange string
 	StartTime time.Time
 	EndTime   time.Time
@@ -40,7 +41,8 @@ type OpsOpenAITokenStatsResponse struct {
 	Platform string `json:"platform,omitempty"`
 	GroupID  *int64 `json:"group_id,omitempty"`
 
-	Items []*OpsOpenAITokenStatsItem `json:"items"`
+	Routes []OpsTTFTRoute             `json:"routes,omitempty"`
+	Items  []*OpsOpenAITokenStatsItem `json:"items"`
 
 	// Total model rows before pagination/topN trimming.
 	Total int64 `json:"total"`
@@ -51,4 +53,19 @@ type OpsOpenAITokenStatsResponse struct {
 
 	// TopN mode metadata.
 	TopN *int `json:"top_n,omitempty"`
+}
+
+// OpsTTFTRoute exposes current display names and aggregate metrics to admins.
+type OpsTTFTRoute struct {
+	GroupID     *int64 `json:"group_id"`
+	GroupName   string `json:"group_name,omitempty"`
+	AccountID   int64  `json:"account_id"`
+	AccountName string `json:"account_name,omitempty"`
+	Model       string `json:"model"`
+	Tier        string `json:"tier"`
+	Effort      string `json:"effort"`
+	Samples     int64  `json:"samples"`
+	Slow        int64  `json:"slow"`
+	P50         int64  `json:"p50_ms"`
+	P95         int64  `json:"p95_ms"`
 }

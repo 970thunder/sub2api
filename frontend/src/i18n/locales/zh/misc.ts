@@ -82,7 +82,23 @@ export default {
     tableOfContents: '目录',
     copyCode: '复制',
     copiedCode: '已复制',
-    copyCodeFailed: '失败'
+    copyCodeFailed: '失败',
+    qqGroupBadge: '群聊分享',
+    qqGroupSubtitle: 'AI 模型交流 · 工具分享 · 工作流讨论',
+    qqGroupNumber: 'QQ群号',
+    qqCopy: '复制',
+    qqCopied: '已复制',
+    qqJoinStep: '使用手机 QQ 扫码',
+    qqJoinStepDesc: '确认群名与群号后，按 QQ 提示申请加入。',
+    qqOpenInvite: '打开 QQ 群邀请页',
+    qqInviteFootnote: '链接失效时，可在 QQ 搜索群号加群。',
+    qqQrLabel: 'QQ 群邀请二维码',
+    qqQrKicker: 'QQ 群二维码',
+    qqQrLoading: '正在生成群邀请二维码',
+    qqQrError: '二维码暂时无法生成，请打开 QQ 邀请页。',
+    qqQrInstruction: '手机 QQ 扫一扫',
+    qqApplyToJoin: '申请加入 {name}',
+    qqGroupCodeLabel: 'GROUP CODE'
   },
 
   // Announcements Page

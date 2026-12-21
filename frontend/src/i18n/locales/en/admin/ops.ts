@@ -5,6 +5,23 @@ export default {
       // Dashboard
       systemHealth: 'System Health',
       outputTps: 'Per-request output TPS',
+      ttftRoutes: {
+        title: 'TTFT by upstream route',
+        hint: 'Up to 50 rows ranked by requests taking at least 30 seconds. Only recorded TTFT samples are included. This panel has its own time window.',
+        group: 'Group',
+        account: 'Upstream account',
+        ungrouped: 'Ungrouped',
+        unknownGroup: 'Unknown group',
+        unknownAccount: 'Unknown account',
+        model: 'Model',
+        tier: 'Tier / effort',
+        samples: 'Samples',
+        slow: '≥ 30 s',
+        refresh: 'Refresh',
+        empty: 'No TTFT samples',
+        error: 'Unable to load. Please retry.',
+        loading: 'Loading…'
+      },
       outputTpsSamples: 'Valid samples: {count}',
       overview: 'Overview',
       noSystemMetrics: 'No system metrics collected yet.',

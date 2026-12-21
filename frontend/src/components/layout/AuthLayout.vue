@@ -1,88 +1,109 @@
 <template>
-  <div class="relative flex min-h-screen items-center justify-center overflow-hidden p-4">
-    <!-- Background -->
-    <div
-      class="absolute inset-0 bg-gradient-to-br from-gray-50 via-primary-50/30 to-gray-100 dark:from-dark-950 dark:via-dark-900 dark:to-dark-950"
-    ></div>
+  <div ref="authRoot" class="auth-experience" @pointerdown="igniteAuthTear">
+    <SignalField class="auth-experience__field" />
 
-    <!-- Decorative Elements -->
-    <div class="pointer-events-none absolute inset-0 overflow-hidden">
-      <!-- Gradient Orbs -->
-      <div
-        class="absolute -right-40 -top-40 h-80 w-80 rounded-full bg-primary-400/20 blur-3xl"
-      ></div>
-      <div
-        class="absolute -bottom-40 -left-40 h-80 w-80 rounded-full bg-primary-500/15 blur-3xl"
-      ></div>
-      <div
-        class="absolute left-1/2 top-1/2 h-96 w-96 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary-300/10 blur-3xl"
-      ></div>
+    <header class="auth-header">
+      <router-link to="/" class="auth-brand" :aria-label="siteName">
+        <img :src="siteLogo || '/logo.svg'" alt="" />
+        <span>{{ siteName }}</span>
+      </router-link>
+      <div class="auth-header__actions">
+        <LocaleSwitcher />
+        <button
+          type="button"
+          class="auth-theme"
+          :aria-label="isDark ? t('home.switchToLight') : t('home.switchToDark')"
+          @click="toggleTheme"
+        >
+          <Icon :name="isDark ? 'sun' : 'moon'" size="md" />
+        </button>
+        <router-link to="/" class="auth-home-link" :aria-label="t('home.backHome')">
+          <Icon name="arrowLeft" size="sm" />
+          <span>HOME</span>
+        </router-link>
+      </div>
+    </header>
 
-      <!-- Grid Pattern -->
-      <div
-        class="absolute inset-0 bg-[linear-gradient(rgba(20,184,166,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(20,184,166,0.03)_1px,transparent_1px)] bg-[size:64px_64px]"
-      ></div>
-    </div>
-
-    <!-- Content Container -->
-    <div class="relative z-10 w-full max-w-md">
-      <!-- Logo/Brand -->
-      <div class="mb-8 text-center">
-        <!-- Custom Logo or Default Logo -->
-        <template v-if="settingsLoaded">
-          <div
-            class="mb-4 inline-flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl shadow-lg shadow-primary-500/30"
-          >
-            <img :src="siteLogo || '/logo.svg'" alt="Logo" class="h-full w-full object-contain" />
-          </div>
-          <h1 class="text-gradient mb-2 text-3xl font-bold">
-            {{ siteName }}
+    <main class="auth-layout__main">
+      <section class="auth-story" :aria-label="siteName">
+        <div class="auth-story__visual" aria-hidden="true">
+          <SignalField class="auth-story__field" />
+          <BrandSculpture :name="siteName" :logo="siteLogo" />
+        </div>
+        <div class="auth-story__copy">
+          <p class="auth-story__subtitle">{{ siteSubtitle }}</p>
+          <h1>
+            <template v-if="siteName === DEFAULT_SITE_NAME"><span class="hy-accent">Hy</span>Model</template>
+            <template v-else>{{ siteName }}</template>
           </h1>
-          <p class="text-sm text-gray-500 dark:text-dark-400">
-            {{ siteSubtitle }}
-          </p>
-        </template>
-      </div>
+          <p class="auth-story__line">{{ t('home.heroSubtitle') }}</p>
+          <span class="auth-story__rule"></span>
+          <span class="auth-story__descriptor">{{ t('home.heroDescription') }}</span>
+        </div>
+        <span class="auth-story__folio" aria-hidden="true">{{ currentYear }} / {{ siteName.toUpperCase() }}</span>
+      </section>
 
-      <!-- Card Container -->
-      <div class="card-glass rounded-2xl p-8 shadow-glass">
-        <slot />
-      </div>
-
-      <!-- Footer Links -->
-      <div class="mt-6 text-center text-sm">
-        <slot name="footer" />
-      </div>
-
-      <!-- Copyright -->
-      <div class="mt-8 text-center text-xs text-gray-400 dark:text-dark-500">
-        &copy; {{ currentYear }} {{ siteName }}. All rights reserved.
-      </div>
-    </div>
+      <section class="auth-form-column" aria-label="Account access">
+        <div class="auth-form-column__topline">
+          <span>{{ siteName }}</span>
+          <span class="auth-form-column__line"></span>
+          <span>ACCOUNT ACCESS</span>
+        </div>
+        <div class="auth-form-surface">
+          <slot />
+        </div>
+        <div class="auth-form-footer">
+          <div class="auth-form-footer__link"><slot name="footer" /></div>
+          <span>© {{ currentYear }} {{ siteName }}. {{ t('home.footer.allRightsReserved') }}</span>
+        </div>
+      </section>
+    </main>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores'
 import { sanitizeUrl } from '@/utils/url'
+import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
+import Icon from '@/components/icons/Icon.vue'
+import { DEFAULT_SITE_NAME, displayLogo, displaySiteName, displaySubtitle } from '@/utils/siteName'
+import BrandSculpture from '@/components/landing/BrandSculpture.vue'
+import SignalField from '@/components/landing/SignalField.vue'
+import '@/styles/kinetic-interface.css'
 
+const { t } = useI18n()
 const appStore = useAppStore()
+const siteName = computed(() => displaySiteName(appStore.cachedPublicSettings?.site_name ?? appStore.siteName))
+const siteLogo = computed(() => displayLogo(siteName.value, sanitizeUrl(appStore.siteLogo || '', { allowRelative: true, allowDataUrl: true })))
+const siteSubtitle = computed(() => displaySubtitle(appStore.cachedPublicSettings?.site_subtitle, t('home.gatewayLabel')))
+const currentYear = new Date().getFullYear()
+const authRoot = ref<HTMLElement | null>(null)
+const isDark = ref(document.documentElement.classList.contains('dark'))
+let authRipTimer: ReturnType<typeof setTimeout> | undefined
 
-const siteName = computed(() => appStore.siteName || 'Sub2API')
-const siteLogo = computed(() => sanitizeUrl(appStore.siteLogo || '', { allowRelative: true, allowDataUrl: true }))
-const siteSubtitle = computed(() => appStore.cachedPublicSettings?.site_subtitle || 'Subscription to API Conversion Platform')
-const settingsLoaded = computed(() => appStore.publicSettingsLoaded)
+function toggleTheme(): void {
+  isDark.value = !isDark.value
+  document.documentElement.classList.toggle('dark', isDark.value)
+  localStorage.setItem('theme', isDark.value ? 'dark' : 'light')
+}
 
-const currentYear = computed(() => new Date().getFullYear())
+function igniteAuthTear(event: PointerEvent): void {
+  if (event.pointerType === 'touch' || !authRoot.value || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  authRoot.value.style.setProperty('--tear-y', `${event.clientY}px`)
+  authRoot.value.classList.remove('is-tearing')
+  void authRoot.value.offsetWidth
+  authRoot.value.classList.add('is-tearing')
+  if (authRipTimer) clearTimeout(authRipTimer)
+  authRipTimer = setTimeout(() => authRoot.value?.classList.remove('is-tearing'), 680)
+}
 
 onMounted(() => {
   appStore.fetchPublicSettings()
 })
-</script>
 
-<style scoped>
-.text-gradient {
-  @apply bg-gradient-to-r from-primary-600 to-primary-500 bg-clip-text text-transparent;
-}
-</style>
+onUnmounted(() => {
+  if (authRipTimer) clearTimeout(authRipTimer)
+})
+</script>

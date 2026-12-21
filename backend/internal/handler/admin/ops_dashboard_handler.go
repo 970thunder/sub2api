@@ -252,7 +252,11 @@ func parseOpsOpenAITokenStatsFilter(c *gin.Context) (*service.OpsOpenAITokenStat
 		return nil, fmt.Errorf("invalid request")
 	}
 
+	byAccount := c.Query("breakdown") == "account"
 	timeRange := strings.TrimSpace(c.Query("time_range"))
+	if byAccount && timeRange != "30m" && timeRange != "1h" && timeRange != "1d" {
+		return nil, fmt.Errorf("account breakdown requires 30m, 1h or 1d")
+	}
 	if timeRange == "" {
 		timeRange = "30d"
 	}
@@ -264,6 +268,7 @@ func parseOpsOpenAITokenStatsFilter(c *gin.Context) (*service.OpsOpenAITokenStat
 	start := end.Add(-dur)
 
 	filter := &service.OpsOpenAITokenStatsFilter{
+		ByAccount: byAccount,
 		TimeRange: timeRange,
 		StartTime: start,
 		EndTime:   end,

@@ -84,7 +84,23 @@ export default {
     tableOfContents: 'Contents',
     copyCode: 'Copy',
     copiedCode: 'Copied',
-    copyCodeFailed: 'Failed'
+    copyCodeFailed: 'Failed',
+    qqGroupBadge: 'QQ group invitation',
+    qqGroupSubtitle: 'AI models · tools · practical workflows',
+    qqGroupNumber: 'QQ group number',
+    qqCopy: 'Copy',
+    qqCopied: 'Copied',
+    qqJoinStep: 'Scan with the QQ app',
+    qqJoinStepDesc: 'Confirm the group name and number, then follow QQ to request access.',
+    qqOpenInvite: 'Open QQ invitation',
+    qqInviteFootnote: 'If the link expires, copy the group number and search for it in QQ.',
+    qqQrLabel: 'QQ group invitation QR code',
+    qqQrKicker: 'QQ group QR',
+    qqQrLoading: 'Generating group invitation QR code',
+    qqQrError: 'The QR code is unavailable. Open the QQ invitation page instead.',
+    qqQrInstruction: 'Scan with QQ on your phone',
+    qqApplyToJoin: 'Request to join {name}',
+    qqGroupCodeLabel: 'GROUP CODE'
   },
 
   // Announcements Page

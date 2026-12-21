@@ -1059,6 +1059,8 @@ const (
 
 // GatewayConfig API网关相关配置
 type GatewayConfig struct {
+	// Comma-separated group IDs. Empty keeps the account-wide TTFT scorer.
+	OpenAIModelTTFTGroups string `mapstructure:"openai_model_ttft_groups"`
 	// MinOutputTokens is the minimum max_output_tokens used when
 	// converting Chat Completions or Anthropic requests to Responses.
 	MinOutputTokens int `mapstructure:"min_output_tokens"`
@@ -2564,6 +2566,7 @@ func setDefaults() {
 	viper.SetDefault("gateway.openai_response_header_timeout", 0)
 	viper.SetDefault("gateway.disable_openai_transport_error_cooldown", false)
 	viper.SetDefault("gateway.grok_response_header_timeout", 120)
+	viper.SetDefault("gateway.openai_model_ttft_groups", "")
 	viper.SetDefault("gateway.openai_first_output_timeout_seconds", 0)
 	viper.SetDefault("gateway.openai_high_effort_first_output_timeout_seconds", 0)
 	viper.SetDefault("gateway.log_upstream_error_body", true)

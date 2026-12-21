@@ -12,11 +12,13 @@ export default {
     switchToDark: 'Switch to Dark Mode',
     dashboard: 'Dashboard',
     login: 'Login',
-    getStarted: 'Get Started',
+    getStarted: 'Create an account',
     goToDashboard: 'Go to Dashboard',
     // User-focused value proposition
-    heroSubtitle: 'One Key, All AI Models',
-    heroDescription: 'No need to manage multiple subscriptions. Access Claude, GPT, Gemini and more with a single API key',
+    backHome: 'Back to home',
+    gatewayLabel: 'API gateway for developers',
+    heroSubtitle: 'One key for multiple AI models',
+    heroDescription: 'Create a key in your dashboard, set the API base URL, and send your first request from your app.',
     tags: {
       subscriptionToApi: 'Subscription to API',
       stickySession: 'Session Persistence',
@@ -47,15 +49,15 @@ export default {
     // Solutions section
     solutions: {
       title: 'We Solve These Problems',
-      subtitle: 'Three simple steps to stress-free AI access'
+      subtitle: 'Your first call in three steps'
     },
     features: {
-      unifiedGateway: 'One-Click Access',
-      unifiedGatewayDesc: 'Get a single API key to call all connected AI models. No separate applications needed.',
-      multiAccount: 'Always Reliable',
-      multiAccountDesc: 'Smart routing across multiple upstream accounts with automatic failover. Say goodbye to errors.',
-      balanceQuota: 'Pay What You Use',
-      balanceQuotaDesc: 'Usage-based billing with quota limits. Full visibility into team consumption.'
+      unifiedGateway: 'Create an API key',
+      unifiedGatewayDesc: 'Sign in and create a key for your app in API Keys.',
+      multiAccount: 'Configure your client',
+      multiAccountDesc: 'Enter the base URL and key in a compatible SDK or tool, then select an available model.',
+      balanceQuota: 'Test a request',
+      balanceQuotaDesc: 'Make a test request and review the call and usage in your dashboard.'
     },
     // Comparison section
     comparison: {

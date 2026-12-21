@@ -5,6 +5,23 @@ export default {
       // Dashboard
       systemHealth: '系统健康',
       outputTps: '单次输出 TPS',
+      ttftRoutes: {
+        title: '首 Token 延迟 · 上游线路',
+        hint: '按超过或等于 30 秒的请求数排序，最多展示 50 条。仅统计有首 Token 记录的请求，时间范围独立选择。',
+        group: '分组',
+        account: '上游账号',
+        ungrouped: '未分组',
+        unknownGroup: '未知分组',
+        unknownAccount: '未知账号',
+        model: '模型',
+        tier: '服务层级 / 推理强度',
+        samples: '样本',
+        slow: '≥ 30 秒',
+        refresh: '刷新',
+        empty: '暂无首 Token 样本',
+        error: '加载失败，请重试',
+        loading: '加载中…'
+      },
       outputTpsSamples: '有效样本：{count}',
       overview: '概览',
       noSystemMetrics: '尚未收集系统指标。',

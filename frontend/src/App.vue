@@ -34,11 +34,7 @@ function updateDocumentTitle() {
 // Watch for site settings changes and update favicon/title
 watch(
   () => appStore.siteLogo,
-  (newLogo) => {
-    if (newLogo) {
-      updateFavicon(newLogo)
-    }
-  },
+  (newLogo) => updateFavicon(newLogo || '/logo.svg'),
   { immediate: true }
 )
 

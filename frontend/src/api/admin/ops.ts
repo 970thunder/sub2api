@@ -75,6 +75,7 @@ export interface OpsDashboardOverview {
 
   duration: OpsPercentiles
   ttft: OpsPercentiles
+  ttft_sample_count?: number
 }
 
 export interface OpsPercentiles {
@@ -233,7 +234,22 @@ export interface OpsOpenAITokenStatsItem {
   requests_with_first_token: number
 }
 
+export interface OpsTTFTRoute {
+  group_id: number | null
+  group_name?: string
+  account_id: number
+  account_name?: string
+  model: string
+  tier: string
+  effort: string
+  samples: number
+  slow: number
+  p50_ms: number
+  p95_ms: number
+}
+
 export interface OpsOpenAITokenStatsResponse {
+  routes?: OpsTTFTRoute[]
   time_range: OpsOpenAITokenStatsTimeRange
   start_time: string
   end_time: string
@@ -247,6 +263,7 @@ export interface OpsOpenAITokenStatsResponse {
 }
 
 export interface OpsOpenAITokenStatsParams {
+  breakdown?: 'account'
   time_range?: OpsOpenAITokenStatsTimeRange
   platform?: string
   group_id?: number | null

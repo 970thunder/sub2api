@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/service"
 )
@@ -32,6 +33,47 @@ func (r *opsRepository) GetOpenAITokenStats(ctx context.Context, filter *service
 	}
 
 	join, where, baseArgs, next := buildUsageWhere(dashboardFilter, dashboardFilter.StartTime, dashboardFilter.EndTime, 1)
+
+	if filter.ByAccount {
+		// On-demand only. One indexed time range scan, bounded wait and result.
+		if filter.EndTime.Sub(filter.StartTime) > 24*time.Hour {
+			return nil, fmt.Errorf("account breakdown exceeds one day")
+		}
+		queryCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		defer cancel()
+		// Resolve current display names only for the top routes. Keep historical
+		// samples even if a group or account has since been deleted.
+		q := `WITH routes AS (
+  SELECT ul.group_id, ul.account_id, ul.model,
+         COALESCE(ul.service_tier, '') AS tier, COALESCE(ul.reasoning_effort, '') AS effort,
+         COUNT(*) AS samples, COUNT(*) FILTER (WHERE ul.first_token_ms >= 30000) AS slow,
+         ROUND(percentile_cont(0.5) WITHIN GROUP (ORDER BY ul.first_token_ms))::bigint AS p50,
+         ROUND(percentile_cont(0.95) WITHIN GROUP (ORDER BY ul.first_token_ms))::bigint AS p95,
+         COUNT(*) OVER() AS total
+  FROM usage_logs ul ` + join + " " + where + ` AND ul.first_token_ms IS NOT NULL
+  GROUP BY 1,2,3,4,5
+  ORDER BY slow DESC, p95 DESC, 1,2,3,4,5 LIMIT 50
+)
+SELECT r.*, COALESCE(g.name, ''), COALESCE(a.name, '')
+FROM routes r
+LEFT JOIN groups g ON g.id = r.group_id AND g.deleted_at IS NULL
+LEFT JOIN accounts a ON a.id = r.account_id AND a.deleted_at IS NULL
+ORDER BY r.slow DESC, r.p95 DESC, r.group_id, r.account_id, r.model, r.tier, r.effort`
+		rows, err := r.db.QueryContext(queryCtx, q, baseArgs...)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		resp := &service.OpsOpenAITokenStatsResponse{TimeRange: filter.TimeRange, StartTime: dashboardFilter.StartTime, EndTime: dashboardFilter.EndTime, Platform: dashboardFilter.Platform, GroupID: filter.GroupID, Items: []*service.OpsOpenAITokenStatsItem{}}
+		for rows.Next() {
+			var x service.OpsTTFTRoute
+			if err := rows.Scan(&x.GroupID, &x.AccountID, &x.Model, &x.Tier, &x.Effort, &x.Samples, &x.Slow, &x.P50, &x.P95, &resp.Total, &x.GroupName, &x.AccountName); err != nil {
+				return nil, err
+			}
+			resp.Routes = append(resp.Routes, x)
+		}
+		return resp, rows.Err()
+	}
 
 	baseCTE := `
 WITH stats AS (

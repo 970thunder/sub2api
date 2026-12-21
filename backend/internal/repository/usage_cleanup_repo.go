@@ -299,10 +299,19 @@ func (r *usageCleanupRepository) DeleteUsageLogsBatch(ctx context.Context, filte
 			WHERE %s
 			ORDER BY created_at ASC, id ASC
 			LIMIT $%d
-		)
-		DELETE FROM usage_logs
-		WHERE id IN (SELECT id FROM target)
-		RETURNING created_at
+		), removed AS (
+		  DELETE FROM usage_logs
+		  WHERE id IN (SELECT id FROM target)
+		  RETURNING created_at
+        ), invalidate AS (
+          INSERT INTO hy_user_days(day)
+          SELECT DISTINCT (created_at AT TIME ZONE 'Asia/Shanghai')::date FROM removed
+          WHERE (created_at AT TIME ZONE 'Asia/Shanghai')::date
+            BETWEEN (now() AT TIME ZONE 'Asia/Shanghai')::date-729 AND (now() AT TIME ZONE 'Asia/Shanghai')::date-1
+          ORDER BY 1
+          ON CONFLICT(day) DO UPDATE SET built_at=NULL WHERE NOT hy_user_days.archived
+        )
+        SELECT created_at FROM removed
 	`, whereClause, len(args))
 
 	rows, err := r.sql.QueryContext(ctx, query, args...)

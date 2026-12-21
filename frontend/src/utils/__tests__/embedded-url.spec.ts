@@ -25,9 +25,9 @@ describe('embedded-url', () => {
     vi.restoreAllMocks()
   })
 
-  it('adds embedded query parameters including locale and source context', () => {
+  it('adds authentication and source context only to same-origin embeds', () => {
     const result = buildEmbeddedUrl(
-      'https://pay.example.com/checkout?plan=pro',
+      'https://app.example.com/checkout?plan=pro',
       42,
       'token-123',
       'dark',
@@ -45,8 +45,39 @@ describe('embedded-url', () => {
     expect(url.searchParams.get('src_url')).toBe('https://app.example.com/user/purchase')
   })
 
+  it('never forwards the app token, user id, or source route to a third-party embed', () => {
+    const result = buildEmbeddedUrl(
+      'https://qun.qq.com/universal-share/share?group=883955959&user_id=42&token=header.payload.signature&src_host=https%3A%2F%2Fapp.example.com&src_url=https%3A%2F%2Fapp.example.com%2Fcustom%2Fqq',
+      42,
+      'header.payload.signature',
+      'dark',
+      'zh-CN',
+    )
+
+    const url = new URL(result)
+    expect(url.searchParams.get('group')).toBe('883955959')
+    expect(url.searchParams.has('user_id')).toBe(false)
+    expect(url.searchParams.has('token')).toBe(false)
+    expect(url.searchParams.has('src_host')).toBe(false)
+    expect(url.searchParams.has('src_url')).toBe(false)
+    expect(url.searchParams.get('theme')).toBe('dark')
+    expect(url.searchParams.get('lang')).toBe('zh-CN')
+    expect(url.searchParams.get('ui_mode')).toBe('embedded')
+  })
+
+  it('preserves a third-party opaque share token that is not the app JWT', () => {
+    const result = buildEmbeddedUrl(
+      'https://qun.qq.com/universal-share/share?token=qq-share-capability',
+      42,
+      'header.payload.signature',
+      'dark',
+    )
+
+    expect(new URL(result).searchParams.get('token')).toBe('qq-share-capability')
+  })
+
   it('omits optional params when they are empty', () => {
-    const result = buildEmbeddedUrl('https://pay.example.com/checkout', undefined, '', 'light')
+    const result = buildEmbeddedUrl('https://app.example.com/checkout', undefined, '', 'light')
 
     const url = new URL(result)
     expect(url.searchParams.get('theme')).toBe('light')

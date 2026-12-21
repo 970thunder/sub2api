@@ -994,7 +994,9 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 			}
 		}
 
+		slotStarted := time.Now()
 		accountReleaseFunc, slotResult := h.acquireResponsesAccountSlot(c, apiKey.GroupID, sessionHash, selection, reqStream, &streamStarted, reqLog)
+		slotWait := time.Since(slotStarted)
 		if slotResult == openAISlotAcquireProfitVetoed {
 			// 利润终检否决：排除该账号重新选号，全池耗尽由下一轮选号报错；
 			// 否决次数达上限则直接终止，避免排队抢槽后才终检的延迟放大。
@@ -1067,6 +1069,17 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 		service.SetOpsLatencyMs(c, service.OpsResponseLatencyMsKey, responseLatencyMs)
 		if err == nil && result != nil && result.FirstTokenMs != nil {
 			service.SetOpsLatencyMs(c, service.OpsTimeToFirstTokenMsKey, int64(*result.FirstTokenMs))
+			if *result.FirstTokenMs >= 15000 {
+				authMs, _ := getContextInt64(c, service.OpsAuthLatencyMsKey)
+				// Relative to entry into this handler, not client-side latency.
+				// Pre-forward time includes any earlier failed attempts.
+				logger.L().Info("openai.slow_first_token",
+					zap.Int64("account_id", account.ID), zap.Any("group_id", apiKey.GroupID),
+					zap.Int64("pre_forward_ms", forwardStart.Sub(requestStart).Milliseconds()),
+					zap.Int64("auth_phase_ms", authMs), zap.Int64("slot_ms", slotWait.Milliseconds()),
+					zap.Int64("upstream_headers_ms", upstreamLatencyMs),
+					zap.Int("forward_ttft_ms", *result.FirstTokenMs), zap.Int64("forward_ms", forwardDurationMs))
+			}
 		}
 		// #5148 对齐：错误返回携带的部分 result（流中断前上游已计量的 usage）照常
 		// 入账；failover 错误恒定 result=nil，不会重复计费。

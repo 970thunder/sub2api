@@ -231,3 +231,44 @@ func TestOpsRepositoryGetOpenAITokenStats_EmptyResult(t *testing.T) {
 
 	require.NoError(t, mock.ExpectationsWereMet())
 }
+
+func TestOpsTTFTBreakdown(t *testing.T) {
+	db, mock := newSQLMock(t)
+	repo := &opsRepository{db: db}
+	start := time.Now().UTC()
+	group := int64(46)
+	f := &service.OpsOpenAITokenStatsFilter{ByAccount: true, GroupID: &group, Platform: "openai", StartTime: start, EndTime: start.Add(time.Hour)}
+	cols := []string{"g", "a", "m", "t", "e", "n", "s", "p50", "p95", "total", "group_name", "account_name"}
+	mock.ExpectQuery(`(?s)SELECT ul.group_id, ul.account_id.*first_token_ms >= 30000.*ul.group_id = \$3.*first_token_ms IS NOT NULL.*ORDER BY slow DESC, p95 DESC.*LIMIT 50.*LEFT JOIN groups.*LEFT JOIN accounts.*ORDER BY r.slow DESC, r.p95 DESC`).
+		WithArgs(start, f.EndTime, group, "openai").
+		WillReturnRows(sqlmock.NewRows(cols).AddRow(group, 3, "m", "default", "high", 10, 2, 1234, 35000, 1, "标准组", "线路 A"))
+	data, err := repo.GetOpenAITokenStats(context.Background(), f)
+	require.NoError(t, err)
+	require.Len(t, data.Routes, 1)
+	require.Equal(t, int64(2), data.Routes[0].Slow)
+	require.Equal(t, int64(35000), data.Routes[0].P95)
+	require.Equal(t, "标准组", data.Routes[0].GroupName)
+	require.Equal(t, "线路 A", data.Routes[0].AccountName)
+
+	// Without platform filters the original usage query has no joins.
+	f.GroupID, f.Platform = nil, ""
+	mock.ExpectQuery(`(?s)FROM usage_logs ul WHERE.*LIMIT 50.*LEFT JOIN groups g ON g.id = r.group_id AND g.deleted_at IS NULL.*LEFT JOIN accounts a ON a.id = r.account_id AND a.deleted_at IS NULL`).
+		WithArgs(start, f.EndTime).
+		WillReturnRows(sqlmock.NewRows(cols).
+			AddRow(nil, 4, "m", "", "", 1, 0, 100, 100, 2, "", "线路 B").
+			AddRow(group, 5, "m", "", "", 1, 0, 90, 90, 2, "", ""))
+	data, err = repo.GetOpenAITokenStats(context.Background(), f)
+	require.NoError(t, err)
+	require.Len(t, data.Routes, 2)
+	require.Equal(t, int64(2), data.Total)
+	require.Nil(t, data.Routes[0].GroupID)
+	require.Equal(t, "线路 B", data.Routes[0].AccountName)
+	require.Equal(t, &group, data.Routes[1].GroupID)
+	require.Equal(t, int64(5), data.Routes[1].AccountID)
+	require.Empty(t, data.Routes[1].GroupName)
+	require.Empty(t, data.Routes[1].AccountName)
+	require.NoError(t, mock.ExpectationsWereMet())
+	f.EndTime = start.Add(25 * time.Hour)
+	_, err = repo.GetOpenAITokenStats(context.Background(), f)
+	require.Error(t, err)
+}

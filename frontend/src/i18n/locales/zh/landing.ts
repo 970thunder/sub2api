@@ -12,11 +12,13 @@ export default {
     switchToDark: '切换到深色模式',
     dashboard: '控制台',
     login: '登录',
-    getStarted: '立即开始',
+    getStarted: '注册并接入',
     goToDashboard: '进入控制台',
     // 新增：面向用户的价值主张
-    heroSubtitle: '一个密钥，畅用多个 AI 模型',
-    heroDescription: '无需管理多个订阅账号，一站式接入 Claude、GPT、Gemini 等主流 AI 服务',
+    backHome: '返回首页',
+    gatewayLabel: '开发者 API 网关',
+    heroSubtitle: '一个密钥，接入多个 AI 模型',
+    heroDescription: '在控制台创建密钥并复制服务地址，\n在你的应用中发起第一次 API 调用。',
     tags: {
       subscriptionToApi: '订阅转 API',
       stickySession: '会话保持',
@@ -47,15 +49,15 @@ export default {
     // 解决方案区块
     solutions: {
       title: '我们帮你解决',
-      subtitle: '简单三步，开始省心使用 AI'
+      subtitle: '三步完成首次调用'
     },
     features: {
-      unifiedGateway: '一键接入',
-      unifiedGatewayDesc: '获取一个 API 密钥，即可调用所有已接入的 AI 模型，无需分别申请。',
-      multiAccount: '稳定可靠',
-      multiAccountDesc: '智能调度多个上游账号，自动切换和负载均衡，告别频繁报错。',
-      balanceQuota: '用多少付多少',
-      balanceQuotaDesc: '按实际使用量计费，支持设置配额上限，团队用量一目了然。'
+      unifiedGateway: '创建 API 密钥',
+      unifiedGatewayDesc: '登录控制台，在密钥管理中为你的应用创建专属密钥。',
+      multiAccount: '配置客户端',
+      multiAccountDesc: '在兼容的 SDK 或工具中填入服务地址和密钥，选择可用模型。',
+      balanceQuota: '发送测试请求',
+      balanceQuotaDesc: '运行一次测试请求，在控制台查看调用记录和用量。'
     },
     // 优势对比
     comparison: {

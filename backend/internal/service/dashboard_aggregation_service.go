@@ -96,6 +96,17 @@ func (s *DashboardAggregationService) Start() {
 	if s == nil || s.repo == nil || s.timingWheel == nil {
 		return
 	}
+	if worker, ok := s.repo.(interface{ SyncUserDays(context.Context) error }); ok {
+		syncDays := func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+			defer cancel()
+			if err := worker.SyncUserDays(ctx); err != nil {
+				logger.LegacyPrintf("service.dashboard_aggregation", "[UserAnalytics] sync failed: %v", err)
+			}
+		}
+		go syncDays()
+		s.timingWheel.ScheduleRecurring("dashboard:user-days", time.Minute, syncDays)
+	}
 	if !s.cfg.Enabled {
 		logger.LegacyPrintf("service.dashboard_aggregation", "[DashboardAggregation] 聚合作业已禁用")
 		// Explicit runtime retention remains available without dashboard aggregation.
@@ -394,7 +405,14 @@ func (s *DashboardAggregationService) maybeCleanupRetention(ctx context.Context,
 		logger.LegacyPrintf("service.dashboard_aggregation", "[DashboardAggregation] 聚合保留清理失败: %v", aggErr)
 	}
 	if usageDays > 0 {
-		usageErr = s.repo.CleanupUsageLogs(ctx, usageCutoff)
+		if archive, ok := s.repo.(interface {
+			ArchiveUserDays(context.Context, time.Time) error
+		}); ok {
+			usageErr = archive.ArchiveUserDays(ctx, usageCutoff)
+		}
+		if usageErr == nil {
+			usageErr = s.repo.CleanupUsageLogs(ctx, usageCutoff)
+		}
 	}
 	if usageErr != nil {
 		logger.LegacyPrintf("service.dashboard_aggregation", "[DashboardAggregation] usage_logs 保留清理失败: %v", usageErr)

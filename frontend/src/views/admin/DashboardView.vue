@@ -216,6 +216,8 @@
           </div>
         </div>
 
+        <UserAnalyticsPanel />
+
         <!-- Quick Actions -->
         <div class="card p-4">
           <div class="mb-3 flex items-center justify-between">
@@ -348,7 +350,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, defineAsyncComponent } from 'vue'
+const UserAnalyticsPanel = defineAsyncComponent(() => import('@/components/admin/dashboard/UserAnalyticsPanel.vue'))
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'

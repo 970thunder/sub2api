@@ -75,8 +75,9 @@ type OpsDashboardOverview struct {
 	TPS       OpsRateSummary `json:"tps"`
 	OutputTPS *OpsOutputTPS  `json:"output_tps"`
 
-	Duration OpsPercentiles `json:"duration"`
-	TTFT     OpsPercentiles `json:"ttft"`
+	Duration        OpsPercentiles `json:"duration"`
+	TTFTSampleCount int64          `json:"ttft_sample_count"`
+	TTFT            OpsPercentiles `json:"ttft"`
 }
 
 type OpsLatencyHistogramBucket struct {
