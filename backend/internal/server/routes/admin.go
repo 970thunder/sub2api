@@ -285,6 +285,7 @@ func registerDashboardRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 	dashboard := admin.Group("/dashboard")
 	{
 		dashboard.GET("/snapshot-v2", h.Admin.Dashboard.GetSnapshotV2)
+		dashboard.GET("/upstream-costs", h.Admin.Dashboard.UpstreamCosts)
 		dashboard.GET("/stats", h.Admin.Dashboard.GetStats)
 		for _, view := range []string{"overview", "ranking", "trends", "insights", "detail"} {
 			dashboard.GET("/user-"+view, h.Admin.Dashboard.UserAnalytics(view))

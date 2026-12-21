@@ -217,6 +217,7 @@
         </div>
 
         <UserAnalyticsPanel />
+        <UpstreamCostsPanel />
 
         <!-- Quick Actions -->
         <div class="card p-4">
@@ -351,6 +352,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, defineAsyncComponent } from 'vue'
+const UpstreamCostsPanel = defineAsyncComponent(() => import('@/components/admin/dashboard/UpstreamCostsPanel.vue'))
 const UserAnalyticsPanel = defineAsyncComponent(() => import('@/components/admin/dashboard/UserAnalyticsPanel.vue'))
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'

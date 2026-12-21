@@ -21,8 +21,8 @@ func TestUserAnalyticsRequiresAdmin(t *testing.T) {
 	require.NoError(t, err)
 	r := gin.New()
 	r.Use(gin.HandlerFunc(NewAdminAuthMiddleware(auth, users, nil, nil)))
-	for _, key := range []string{"ranking", "overview", "insights", "trends", "detail"} {
-		path := "/api/v1/admin/dashboard/user-" + key
+	for _, key := range []string{"user-ranking", "user-overview", "user-insights", "user-trends", "user-detail", "upstream-costs"} {
+		path := "/api/v1/admin/dashboard/" + key
 		r.GET(path, func(c *gin.Context) { c.Status(200) })
 		for _, code := range []int{401, 403} {
 			w := httptest.NewRecorder()

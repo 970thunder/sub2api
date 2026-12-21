@@ -1,0 +1,39 @@
+import { apiClient } from '../client'
+
+export type Scope = 'wallet' | 'subscription' | 'admin' | 'other'
+export interface CostRow {
+  day: string
+  scope: Scope
+  host: string | null
+  account_id: number
+  account_name: string | null
+  group_id: number | null
+  group_name: string | null
+  requested: string
+  model: string
+  rate: number
+  user_rate: number
+  factor: number
+  requests: number
+  tokens: number
+  fallback: number
+  unchecked: number
+  charged: string
+  matched: string
+  base: string
+  original: string
+  cost: string
+}
+export interface CostReport {
+  rows: CostRow[]
+  since: string | null
+  as_of: string
+  overflow: boolean
+}
+
+export async function getUpstreamCosts(start: string, end: string, refresh: boolean, signal: AbortSignal) {
+  const { data } = await apiClient.get<CostReport>('/admin/dashboard/upstream-costs', {
+    params: { start_date: start, end_date: end, refresh }, signal
+  })
+  return data
+}
