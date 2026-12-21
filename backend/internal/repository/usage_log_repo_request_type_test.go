@@ -26,6 +26,8 @@ func TestUsageLogRepositoryCreateSyncRequestTypeAndLegacyFields(t *testing.T) {
 		APIKeyID:       2,
 		AccountID:      3,
 		RequestID:      "req-1",
+		HyUpstreamHost: "example.org",
+		HyDeclaredRate: 0.035,
 		Model:          "gpt-5",
 		RequestedModel: "gpt-5",
 		InputTokens:    10,
@@ -99,6 +101,8 @@ func TestUsageLogRepositoryCreateSyncRequestTypeAndLegacyFields(t *testing.T) {
 			sqlmock.AnyArg(), // billing_tier
 			sqlmock.AnyArg(), // billing_mode
 			sqlmock.AnyArg(), // account_stats_cost
+			log.HyUpstreamHost,
+			log.HyDeclaredRate,
 			sqlmock.AnyArg(), // upstream_request_id
 			sqlmock.AnyArg(), // session_id
 			log.NativeCompactionV2,
@@ -196,6 +200,8 @@ func TestUsageLogRepositoryCreate_PersistsServiceTier(t *testing.T) {
 			sqlmock.AnyArg(), // billing_tier
 			sqlmock.AnyArg(), // billing_mode
 			sqlmock.AnyArg(), // account_stats_cost
+			log.HyUpstreamHost,
+			log.HyDeclaredRate,
 			sqlmock.AnyArg(), // upstream_request_id
 			sqlmock.AnyArg(), // session_id
 			log.NativeCompactionV2,
