@@ -176,9 +176,11 @@ export async function updateBalance(
   id: number,
   balance: number,
   operation: 'set' | 'add' | 'subtract' = 'set',
-  notes?: string
+  notes?: string,
+  finance?: { finance_channel: string; received_cny: string }
 ): Promise<AdminUser> {
   const { data } = await apiClient.post<AdminUser>(`/admin/users/${id}/balance`, {
+    ...finance,
     balance,
     operation,
     notes: notes || ''

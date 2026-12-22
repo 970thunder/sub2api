@@ -438,6 +438,12 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/admin/finance',
+    name: 'AdminFinance',
+    component: () => import('@/views/admin/HyFinanceView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true, title: '财务中心' }
+  },
+  {
     path: '/admin/ops',
     name: 'AdminOps',
     component: () => import('@/views/admin/ops/OpsDashboard.vue'),

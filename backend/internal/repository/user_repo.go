@@ -1030,7 +1030,7 @@ func (r *userRepository) AdjustBalance(ctx context.Context, id int64, delta floa
 		WHERE id = $2 AND deleted_at IS NULL AND balance + $1 >= 0
 		RETURNING balance - $1, balance
 	`
-	change, ok, err := scanBalanceChange(ctx, clientFromContext(ctx, r.client), updateSQL, delta, id)
+	change, ok, err := scanFinanceAdjustment(ctx, clientFromContext(ctx, r.client), updateSQL, delta, id,false)
 	if err != nil {
 		return service.BalanceChange{}, err
 	}
@@ -1063,7 +1063,7 @@ func (r *userRepository) SetBalance(ctx context.Context, id int64, value float64
 		WHERE u.id = prev.id AND u.deleted_at IS NULL
 		RETURNING prev.balance, u.balance
 	`
-	change, ok, err := scanBalanceChange(ctx, clientFromContext(ctx, r.client), updateSQL, value, id)
+	change, ok, err := scanFinanceAdjustment(ctx, clientFromContext(ctx, r.client), updateSQL, value, id,true)
 	if err != nil {
 		return service.BalanceChange{}, err
 	}

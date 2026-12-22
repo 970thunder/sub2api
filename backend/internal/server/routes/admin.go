@@ -38,6 +38,9 @@ func RegisterAdminRoutes(
 
 		// 仪表盘
 		registerDashboardRoutes(admin, h)
+		if h.Admin.Dashboard != nil {
+			h.Admin.Dashboard.RegisterFinance(admin)
+		}
 
 		// 用户管理
 		registerUserManagementRoutes(admin, h)

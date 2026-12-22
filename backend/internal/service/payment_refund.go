@@ -504,6 +504,9 @@ func (s *PaymentService) QueryAndFinalizeRefund(ctx context.Context, oid int64) 
 		return nil, fmt.Errorf("aipay refund identity mismatch")
 	}
 	plan := s.refundFinalizePlan(o)
+	if o.PaymentType == payment.TypeAIPay {
+		plan.GatewayAmount = queryAmount
+	}
 	switch {
 	case pendingDetail.DeductionHeld:
 		pendingDetail.applyTo(plan)
@@ -813,7 +816,7 @@ func (s *PaymentService) markRefundOk(ctx context.Context, p *RefundPlan) (*Refu
 	if err != nil {
 		return nil, fmt.Errorf("mark refund: %w", err)
 	}
-	s.writeAuditLog(ctx, p.OrderID, "REFUND_SUCCESS", "admin", map[string]any{"refundAmount": p.RefundAmount, "reason": p.Reason, "balanceDeducted": p.BalanceToDeduct, "force": p.Force})
+	s.writeAuditLog(ctx, p.OrderID, "REFUND_SUCCESS", "admin", map[string]any{"gatewayAmount": p.GatewayAmount, "refundAmount": p.RefundAmount, "reason": p.Reason, "balanceDeducted": p.BalanceToDeduct, "force": p.Force})
 	return &RefundResult{Success: true, BalanceDeducted: p.BalanceToDeduct, SubDaysDeducted: p.SubDaysToDeduct}, nil
 }
 
@@ -827,7 +830,7 @@ func (s *PaymentService) markRefundOkTx(ctx context.Context, client *dbent.Clien
 	if err != nil {
 		return nil, fmt.Errorf("mark refund: %w", err)
 	}
-	details := map[string]any{"refundAmount": p.RefundAmount, "balanceDeducted": p.BalanceToDeduct, "force": p.Force}
+	details := map[string]any{"gatewayAmount": p.GatewayAmount, "refundAmount": p.RefundAmount, "balanceDeducted": p.BalanceToDeduct, "force": p.Force}
 	if p.Order.PaymentType != payment.TypeAIPay {
 		details["reason"] = p.Reason
 	}

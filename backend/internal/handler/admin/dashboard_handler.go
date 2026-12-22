@@ -17,6 +17,7 @@ import (
 
 // DashboardHandler handles admin dashboard statistics
 type DashboardHandler struct {
+	finance            *financeConsole
 	dashboardService   *service.DashboardService
 	aggregationService *service.DashboardAggregationService
 	startTime          time.Time // Server start time for uptime calculation
