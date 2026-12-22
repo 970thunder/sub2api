@@ -156,11 +156,14 @@ function range(n: number) {
   page.value = 1
   void load()
 }
+function goPage(value: number) {
+  page.value = value
+  void load()
+}
 function filter(k: string) {
   kind.value = k
   page.value = 1
   tab.value = '账本'
-  void load()
 }
 async function load() {
   const i = ++seq
@@ -309,19 +312,13 @@ function csv() {
           type="date"
           aria-label="开始日期"
           :max="end"
-          @change="
-            page = 1
-            load()
-          "
+          @change="goPage(1)"
         /><input
           v-model="end"
           type="date"
           aria-label="结束日期"
           :max="date()"
-          @change="
-            page = 1
-            load()
-          "
+          @change="goPage(1)"
         /><small>北京时间</small>
       </div>
       <p v-if="error" role="alert" class="warn">{{ error }} <button @click="load">重试</button></p>
@@ -470,10 +467,7 @@ function csv() {
             <select
               v-model="kind"
               aria-label="流水类型"
-              @change="
-                page = 1
-                load()
-              "
+              @change="goPage(1)"
             >
               <option value="">全部来源</option>
               <option v-for="(v, k) in kinds" :key="k" :value="k">{{ v }}</option>
@@ -482,10 +476,7 @@ function csv() {
               v-model.trim="uid"
               inputmode="numeric"
               placeholder="用户编号"
-              @change="
-                page = 1
-                load()
-              "
+              @change="goPage(1)"
             />
             <button @click="csv">导出本页</button>
             <button :disabled="!selectedRows.length" @click="open('批量核对')">
@@ -531,18 +522,12 @@ function csv() {
             <div class="tools">
               <button
                 :disabled="page <= 1"
-                @click="
-                  page--
-                  load()
-                "
+                @click="goPage(page-1)"
               >
                 上一页</button
               ><button
                 :disabled="page * 50 >= book.total"
-                @click="
-                  page++
-                  load()
-                "
+                @click="goPage(page+1)"
               >
                 下一页
               </button>
