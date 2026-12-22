@@ -8,6 +8,7 @@ const get = vi.hoisted(() => vi.fn())
 vi.mock('@/api/admin/upstreamCosts', () => ({ getUpstreamCosts: get }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (s: string) => s.split('.').pop() }) }))
 const base: CostRow = {
+  kind: 'token', tier: null, quantity: 0, unit_price: null, group_price: null,
   day: '2025-12-31', host: 'hubway.cc', account_id: 2, account_name: 'Hub A',
   group_id: 7, group_name: 'Group A', scope: 'wallet', model: 'Model-A', requested: 'Alias',
   requests: 1, tokens: 50, unchecked: 0, fallback: 0, rate: 10, user_rate: 0.08, factor: 0.1, declared_rate: 1, conversion: 0.1, source: 'snapshot',
@@ -114,4 +115,37 @@ it('separates historical and captured rates and preserves the smallest Hub amoun
   expect(summary.snapshot).toBe(1)
   expect(summary.adjusted).toBe(2)
   expect(summary.unchecked).toBe(1)
+})
+
+it('separates fixed charges, images and inferred token rates with a token-only view', async () => {
+  const img: CostRow = {
+    ...base, kind: 'image', tier: '1K', tokens: 0, quantity: 53, requests: 53, source: 'groupPrice',
+    declared_rate: null, unit_price: '0.0200000000', group_price: '0.02', cost: '0.106'
+  }
+  const rows: CostRow[] = [
+    img, { ...img, kind: 'search', tier: null, requests: 4, quantity: 4, cost: '0.032' },
+    { ...base, source: 'neighbor' }, base
+  ]
+  const { groups, summary } = groupCosts(rows, 'rates', true)
+  expect(groups).toHaveLength(4)
+  expect(summary.images).toBe(53)
+  expect(summary.calls).toBe(4)
+  expect(summary.fixed).toBe(57)
+  expect(summary.neighbor).toBe(1)
+  expect(summary.cost).toBe(units('2.138'))
+  get.mockResolvedValueOnce({ ...response, rows })
+  const w = mount(UpstreamCostsPanel)
+  await flushPromises()
+  expect(w.text()).toContain('fixedNote')
+  expect(w.text()).toContain('neighborNote')
+  await w.findAll('button').find(b => b.text() === 'rates')!.trigger('click')
+  expect(w.get('tbody').text()).toContain('1K')
+  expect(w.get('tbody').text()).toContain('fixedEquation')
+  expect(w.get('tbody').text()).toContain('groupPrice')
+  await w.findAll('input[type="checkbox"]')[1].setValue(true)
+  expect(w.findAll('tbody tr')).toHaveLength(2)
+  expect(w.text()).not.toContain('fixedNote')
+  expect(w.text()).toContain('neighborNote')
+  expect(get).toHaveBeenCalledTimes(1)
+  w.unmount()
 })

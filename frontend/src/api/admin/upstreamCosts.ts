@@ -15,7 +15,14 @@ export interface CostRow {
   user_rate: number
   declared_rate: number | null
   conversion: number
-  source: 'snapshot' | 'history' | 'unavailable'
+  source: 'snapshot' | 'history' | 'neighbor' | 'groupPrice' | 'accountPrice' | 'recordPrice'
+    | 'routeMismatch' | 'probeFailed' | 'probeUnsupported' | 'invalidDeclaration' | 'missingDeclaration'
+    | 'missingHost' | 'missingPrice' | 'unsupportedMode' | 'unavailable'
+  kind: 'token' | 'image' | 'search' | 'request' | 'unsupported'
+  tier: string | null
+  quantity: number
+  unit_price: string | null
+  group_price: string | null
   factor: number | null
   requests: number
   tokens: number

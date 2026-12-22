@@ -11,7 +11,8 @@ import (
 // Resolve only the inputs needed for pre-upgrade rows. Never read an API key
 // or put raw URLs, probe payloads or credentials in the dashboard response.
 type legacyCostAccount struct {
-	ID int64 `json:"id"`
+	ID     int64  `json:"id"`
+	Reason string `json:"reason"`
 	service.CostDeclaration
 	Hosts   map[string]string `json:"hosts"`
 	Covered map[string]bool   `json:"covered"`
@@ -42,6 +43,18 @@ func (r *usageLogRepository) legacyCostAccounts(ctx context.Context) (string, er
 			a.Extra = map[string]any{service.UpstreamBillingProbeExtraKey: snapshot}
 		}
 		c := legacyCostAccount{ID: a.ID, CostDeclaration: a.CostDeclarationAt(now), Hosts: map[string]string{}, Covered: map[string]bool{}}
+		if c.Base == 0 {
+			switch snapshot["status"] {
+			case service.UpstreamBillingProbeStatusUnsupported:
+				c.Reason = "probeUnsupported"
+			case service.UpstreamBillingProbeStatusFailed:
+				c.Reason = "probeFailed"
+			case service.UpstreamBillingProbeStatusOK:
+				c.Reason = "invalidDeclaration"
+			default:
+				c.Reason = "missingDeclaration"
+			}
+		}
 		for _, p := range []string{"", service.APIProtocolChatCompletions, service.APIProtocolResponses, service.APIProtocolAnthropic} {
 			c.Hosts[p], c.Covered[p] = a.CostRoute(p)
 		}
@@ -59,15 +72,39 @@ func (r *usageLogRepository) legacyCostAccounts(ctx context.Context) (string, er
 const upstreamCostsSQL = `
 WITH config AS MATERIALIZED (
  SELECT c.*,CASE WHEN c.zone<>'' AND c.zone IN (SELECT name FROM pg_timezone_names) THEN c.zone END AS valid_zone
- FROM jsonb_to_recordset($3::jsonb) AS c(id bigint,hosts jsonb,covered jsonb,
+ FROM jsonb_to_recordset($3::jsonb) AS c(id bigint,reason text,hosts jsonb,covered jsonb,
    base_rate numeric,peak_rate numeric,zone text,start_min int,end_min int)
-
+), gaps AS MATERIALIZED (
+ SELECT id,account_id,created_at,hy_upstream_host,upstream_endpoint,model,upstream_model
+ FROM usage_logs
+ WHERE created_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Shanghai')
+   AND created_at < (($2::date+1)::timestamp AT TIME ZONE 'Asia/Shanghai')
+   AND created_at <= now() AND billing_mode='token' AND hy_declared_rate=0 AND hy_upstream_host<>''
+), bridge AS MATERIALIZED (
+ -- Only bridge an isolated gap bracketed by agreeing, recorded rates.
+ -- Restrict the indexed lookups to missing snapshots, outside the main aggregation.
+ SELECT l.id,
+ (SELECT CASE WHEN min(n.created_at)<l.created_at AND max(n.created_at)>l.created_at
+             AND min(n.hy_declared_rate)=max(n.hy_declared_rate)
+             AND bool_and(coalesce(n.hy_declared_rate,0)>0)
+             THEN min(n.hy_declared_rate) END
+  FROM usage_logs n
+  WHERE n.account_id=l.account_id AND n.hy_upstream_host=l.hy_upstream_host
+    AND n.created_at BETWEEN l.created_at-interval '30 seconds' AND l.created_at+interval '30 seconds'
+    AND n.created_at<>l.created_at AND n.created_at<=now() AND n.billing_mode='token'
+    AND n.upstream_endpoint=l.upstream_endpoint AND n.model=l.model
+    AND n.upstream_model IS NOT DISTINCT FROM l.upstream_model) AS inferred
+ FROM gaps l
 ), usage AS (
  SELECT l.*,u.role,
    CASE WHEN l.upstream_endpoint IN ('/v1/messages','/messages') THEN 'anthropic'
         WHEN l.upstream_endpoint IN ('/v1/responses','/responses','/v1/responses/compact','/responses/compact') THEN 'responses'
         WHEN l.upstream_endpoint IN ('/v1/chat/completions','/chat/completions') THEN 'chat_completions'
-        ELSE '' END AS protocol
+        ELSE '' END AS protocol,
+   CASE WHEN l.billing_mode='image' THEN 'image'
+        WHEN l.billing_mode='per_request' AND l.upstream_endpoint IN ('/v1/alpha/search','/alpha/search') THEN 'search'
+        WHEN l.billing_mode='per_request' THEN 'request'
+        WHEN l.billing_mode='token' THEN 'token' ELSE 'unsupported' END AS kind
  FROM usage_logs l LEFT JOIN users u ON u.id=l.user_id
  WHERE l.created_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Shanghai')
    AND l.created_at < (($2::date+1)::timestamp AT TIME ZONE 'Asia/Shanghai')
@@ -76,17 +113,22 @@ WITH config AS MATERIALIZED (
  SELECT l.*,
    nullif(CASE WHEN l.hy_declared_rate IS NOT NULL THEN l.hy_upstream_host
                ELSE c.hosts->>l.protocol END,'') AS host,
-   CASE WHEN l.billing_mode='token' THEN
-     CASE WHEN l.hy_declared_rate IS NOT NULL THEN l.hy_declared_rate
-          WHEN c.covered->>l.protocol='true' THEN
+   CASE WHEN l.kind='token' THEN
+     CASE WHEN l.hy_declared_rate>0 THEN l.hy_declared_rate
+          WHEN l.hy_declared_rate=0 THEN bridge.inferred
+          WHEN l.hy_declared_rate IS NULL AND c.covered->>l.protocol='true' THEN
             CASE WHEN c.zone='' THEN c.base_rate
                  WHEN c.valid_zone IS NOT NULL THEN
                    CASE WHEN (l.created_at AT TIME ZONE c.valid_zone)::time >= c.start_min * interval '1 minute'
                          AND (l.created_at AT TIME ZONE c.valid_zone)::time < c.end_min * interval '1 minute'
                         THEN c.peak_rate ELSE c.base_rate END END
      END END AS applied,
+   CASE WHEN l.kind='token' AND l.hy_declared_rate IS NULL THEN
+          CASE WHEN c.covered->>l.protocol='false' THEN 'routeMismatch' ELSE nullif(c.reason,'') END
+   END AS reason,
    coalesce(l.account_stats_cost,l.total_cost,0) AS price
  FROM usage l LEFT JOIN config c ON l.hy_declared_rate IS NULL AND c.id=l.account_id
+ LEFT JOIN bridge ON bridge.id=l.id
 ), buckets AS MATERIALIZED (
  SELECT (created_at AT TIME ZONE 'Asia/Shanghai')::date AS day,
         account_id,group_id,host,
@@ -98,29 +140,54 @@ WITH config AS MATERIALIZED (
              WHEN role='user' AND billing_type=1 THEN 'subscription'
              ELSE 'other' END AS scope,
         CASE WHEN host IS NOT NULL AND applied>0 AND applied<=100 THEN applied END AS declared_rate,
-        hy_declared_rate IS NULL AS legacy,
+        CASE WHEN kind<>'token' THEN NULL WHEN hy_declared_rate IS NULL THEN 'history' WHEN hy_declared_rate=0 THEN 'neighbor' ELSE 'snapshot' END AS origin,
+        kind, CASE WHEN kind='image' THEN upper(image_size) END AS tier,
+        CASE WHEN kind='image' THEN image_count WHEN kind IN ('search','request') THEN 1 END AS units,
+        CASE WHEN kind IN ('image','search','request') THEN price END AS line_price,
+        account_stats_cost IS NULL AS missing_account_price,
+        price>0 AS positive,reason,
         count(*) AS requests,
         sum(input_tokens::bigint+output_tokens+cache_creation_tokens+cache_read_tokens) AS tokens,
-        sum(actual_cost) AS charged,sum(price) AS base,
-        count(*) FILTER(WHERE account_stats_cost IS NULL) AS fallback,
-        count(*) FILTER(WHERE price<=0) AS unpriced,
-        sum(actual_cost) FILTER(WHERE price>0) AS comparable,
-        sum(price) FILTER(WHERE price>0) AS priced
+        sum(actual_cost) AS charged,sum(price) AS base
  FROM attributed
- GROUP BY 1,2,3,4,5,6,7,8,9,10,11,(account_stats_cost IS NULL)
+ GROUP BY 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18
  LIMIT 10001
+), tariffs AS (
+ SELECT b.*,a.name AS account_name,g.name AS group_name,
+        CASE WHEN b.host IN ('hubway.cc','z.hubway.cc') THEN 0.1 ELSE 1 END AS conversion,
+        CASE WHEN b.kind='search' THEN g.web_search_price_per_call
+             WHEN b.kind='image' THEN CASE b.tier WHEN '1K' THEN g.image_price_1k
+               WHEN '2K' THEN g.image_price_2k WHEN '4K' THEN g.image_price_4k
+               WHEN '8K' THEN g.image_price_8k END END AS group_price
+ FROM buckets b LEFT JOIN accounts a ON a.id=b.account_id LEFT JOIN groups g ON g.id=b.group_id
+), classified AS (
+ -- A group tariff is a local reference. Keep the recorded pre-rate amount
+ -- across tariff changes and never multiply a fixed charge by a token rate.
+ SELECT *,CASE WHEN host IS NULL THEN 'missingHost'
+               WHEN NOT positive THEN 'missingPrice'
+               WHEN kind='token' AND declared_rate IS NOT NULL THEN origin
+               WHEN kind='token' THEN coalesce(reason,'unavailable')
+               WHEN kind='unsupported' THEN 'unsupportedMode'
+               WHEN units>0 AND group_price*units=line_price THEN 'groupPrice'
+               WHEN missing_account_price THEN 'recordPrice'
+               ELSE 'accountPrice' END AS source
+ FROM tariffs
 ), factors AS (
- SELECT *, CASE WHEN host IN ('hubway.cc','z.hubway.cc') THEN 0.1 ELSE 1 END AS conversion
- FROM buckets
+ SELECT *,CASE WHEN source IN ('groupPrice','recordPrice','accountPrice') THEN conversion
+               WHEN source IN ('history','snapshot','neighbor') THEN declared_rate*conversion END AS factor
+ FROM classified
 ), report AS (
- SELECT b.day,b.host,b.account_id,a.name AS account_name,b.group_id,g.name AS group_name,b.requested,b.model,b.scope,
-        b.rate,b.user_rate,b.declared_rate,b.conversion,b.declared_rate*b.conversion AS factor,
-        CASE WHEN declared_rate IS NULL THEN 'unavailable' WHEN legacy THEN 'history' ELSE 'snapshot' END AS source,
-        requests,tokens,fallback,charged::text,base::text,(base*rate)::text AS original,
-        CASE WHEN declared_rate IS NULL THEN requests ELSE unpriced END AS unchecked,
-        coalesce(priced*declared_rate*conversion,0)::text AS cost,
-        CASE WHEN declared_rate IS NOT NULL THEN coalesce(comparable,0) ELSE 0 END::text AS matched
- FROM factors b LEFT JOIN accounts a ON a.id=b.account_id LEFT JOIN groups g ON g.id=b.group_id
+ SELECT day,host,account_id,account_name,group_id,group_name,requested,model,scope,
+        rate,user_rate,declared_rate,conversion,factor,source,kind,tier,
+        coalesce(units,0)*requests AS quantity,
+        CASE WHEN units>0 THEN round(line_price/units,10)::text END AS unit_price,
+        group_price::text AS group_price,
+        requests,tokens,CASE WHEN missing_account_price AND source<>'groupPrice' THEN requests ELSE 0 END AS fallback,
+        charged::text,base::text,(base*rate)::text AS original,
+        CASE WHEN factor IS NULL THEN requests ELSE 0 END AS unchecked,
+        coalesce(base*factor,0)::text AS cost,
+        CASE WHEN factor IS NOT NULL THEN charged ELSE 0 END::text AS matched
+ FROM factors
 )
 SELECT json_build_object(
  'as_of',now(),'since',(SELECT (min(created_at) AT TIME ZONE 'Asia/Shanghai')::date FROM usage_logs),

@@ -19,6 +19,7 @@ const report = shallowRef<CostReport>()
 const status = ref<'loading' | 'ready' | 'error'>('loading')
 const scope = ref<Scope | 'all'>('wallet')
 const excludeFallback = ref(false)
+const onlyToken = ref(false)
 const host = ref('')
 const model = ref('')
 const dimension = ref<Dimension>('host')
@@ -29,11 +30,11 @@ const population = computed(() => (report.value?.rows ?? []).filter(r => scope.v
 const hosts = computed(() => [...new Set(population.value.map(r => r.host || '?'))].sort())
 const byHost = computed(() => population.value.filter(r => !host.value || (r.host || '?') === host.value))
 const models = computed(() => [...new Set(byHost.value.map(r => r.model))].sort())
-const view = computed(() => groupCosts(byHost.value.filter(r => (!model.value || r.model === model.value) && (!excludeFallback.value || !r.fallback)), dimension.value, wallet.value))
+const view = computed(() => groupCosts(byHost.value.filter(r => (!model.value || r.model === model.value) && (!excludeFallback.value || !r.fallback) && (!onlyToken.value || r.kind === 'token')), dimension.value, wallet.value))
 const totals = computed(() => view.value.summary)
 const pages = computed(() => Math.ceil(view.value.groups.length / size))
 const visible = computed(() => view.value.groups.slice((page.value - 1) * size, page.value * size))
-watch([dimension, scope, host, model, report, excludeFallback], () => { page.value = 1 })
+watch([dimension, scope, host, model, report, excludeFallback, onlyToken], () => { page.value = 1 })
 watch(hosts, values => { if (!values.includes(host.value)) host.value = '' })
 watch(models, values => { if (!values.includes(model.value)) model.value = '' })
 
@@ -131,10 +132,13 @@ function drill(r: CostRow) {
         <label class="flex items-center gap-2 text-xs">
           <input v-model="excludeFallback" type="checkbox" /> {{ label('excludeFallback') }}
         </label>
+        <label class="flex items-center gap-2 text-xs">
+          <input v-model="onlyToken" type="checkbox" /> {{ label('onlyToken') }}
+        </label>
         <p class="sm:ml-auto">{{ start }}{{ start === end ? '' : ' — ' + end }} · {{ common('updated') }} {{ new Date(report.as_of).toLocaleTimeString('en-GB', {timeZone: 'Asia/Shanghai'}) }}</p>
       </div>
       <p v-if="report.since && start <= report.since" class="warn">{{ label('partial', {date: report.since}) }}</p>
-      <div v-if="!totals.requests" class="py-5 text-center">{{ excludeFallback && population.length ? label('noPrice') : common('empty') }}</div>
+      <div v-if="!totals.requests" class="py-5 text-center">{{ onlyToken ? label('noToken') : excludeFallback && population.length ? label('noPrice') : common('empty') }}</div>
       <template v-else>
         <div class="grid grid-cols-2 gap-2 md:grid-cols-4">
           <div class="stat">
@@ -164,6 +168,8 @@ function drill(r: CostRow) {
           <p v-if="!wallet">{{ label('noMargin') }}</p>
           <p v-if="totals.history" class="warn">{{ label('historyNote', {n: count(totals.history)}) }}</p>
           <p v-if="totals.snapshot">{{ label('snapshotNote', {n: count(totals.snapshot)}) }}</p>
+          <p v-if="totals.fixed" class="warn">{{ label('fixedNote', { n: count(totals.fixed) }) }}</p>
+          <p v-if="totals.neighbor" class="warn">{{ label('neighborNote', { n: count(totals.neighbor) }) }}</p>
           <p v-if="totals.unchecked" class="warn">{{ label('unchecked', {n: count(totals.unchecked)}) }}</p>
           <p v-if="totals.fallback">{{ label('fallback', {n: count(totals.fallback)}) }}</p>
           <p v-if="totals.adjusted">{{ label('adjusted', {n: count(totals.adjusted)}) }}</p>
@@ -197,7 +203,16 @@ function drill(r: CostRow) {
                   <template v-if="dimension === 'rates'">
                     <p>{{ first.host || label('unknown') }} · {{ name(first.account_name, first.account_id) }} · {{ name(first.group_name, first.group_id) }}</p>
                     <p>{{ label('rateInfo', { user: first.user_rate, rate: first.rate }) }}</p>
-                    <p :class="{warn: first.source !== 'snapshot'}">
+                    <p v-if="first.kind !== 'token' && first.kind !== 'unsupported'">
+                      {{ label(first.kind) }} {{ first.tier || '' }}
+                      <template v-if="first.unit_price && first.factor">
+                        · {{ label('fixedEquation', { quantity: count(stats.images + stats.calls), price: '$' + Number(first.unit_price), conversion: first.conversion }) }}
+                      </template>
+                    </p>
+                    <p v-if="first.group_price && first.source !== 'groupPrice' && stats.fixed" class="warn">
+                      {{ label('differentPrice', { price: '$' + Number(first.group_price) }) }}
+                    </p>
+                    <p :class="{warn: first.source !== 'snapshot' && first.source !== 'groupPrice'}">
                       {{ label(first.source) }}
                       <template v-if="first.declared_rate && first.factor">
                         · {{ label('equation', { declared: first.declared_rate, conversion: first.conversion, factor: first.factor }) }}
@@ -207,11 +222,19 @@ function drill(r: CostRow) {
                   <p v-if="stats.fallback" :class="{warn: stats.fallback === stats.requests}">{{ label('fallbackCount', {n: count(stats.fallback)}) }}</p>
                   <p v-if="stats.unchecked" class="warn">{{ label('warnings', {n: count(stats.unchecked)}) }}</p>
                 </th>
-                <td :data-title="label('count')">{{ count(stats.requests) }}<p>{{ count(stats.tokens) }}</p></td>
+                <td :data-title="label('count')">
+                  {{ count(stats.requests) }}
+                  <p v-if="stats.tokens || !(stats.images || stats.calls)">{{ count(stats.tokens) }}</p>
+                  <p v-if="stats.images">{{ label('imageCount', { n: count(stats.images) }) }}</p>
+                  <p v-if="stats.calls">{{ label('callCount', { n: count(stats.calls) }) }}</p>
+                </td>
                 <td :data-title="label(wallet ? 'charged' : 'nominal')">{{ amount(stats.charged) }}
                   <p v-if="wallet && stats.unchecked">{{ label('matched') }} {{ amount(stats.matched) }}</p>
                 </td>
-                <td :data-title="label('cost')">{{ cost(stats) }}</td>
+                <td :data-title="label('cost')">
+                  {{ cost(stats) }}
+                  <p v-if="stats.fixed">{{ label('fixedCount', { n: count(stats.fixed) }) }}</p>
+                </td>
                 <td v-if="wallet" :data-title="label('gap')" :class="tone(stats)" class="font-semibold">{{ gap(stats) }}</td>
                 <td v-if="wallet" :data-title="label('margin')" :class="tone(stats)">{{ margin(stats) }}<p>{{ label('breakEven') }} {{ factor(stats) }}</p></td>
                 <td :data-title="label('base')">{{ amount(stats.base) }}</td>

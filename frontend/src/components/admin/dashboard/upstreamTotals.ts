@@ -19,6 +19,7 @@ export type Dimension = typeof dimensions[number]
 export function total() {
   return {
     requests: 0, tokens: 0, unchecked: 0, fallback: 0, adjusted: 0, history: 0, snapshot: 0,
+    neighbor: 0, images: 0, calls: 0, fixed: 0,
     base: BigInt(0), original: BigInt(0), cost: BigInt(0), matched: BigInt(0),
     charged: BigInt(0), gap: BigInt(0)
   }
@@ -33,6 +34,10 @@ export function add(t: Total, row: CostRow) {
   if (row.conversion === 0.1) t.adjusted += priced
   if (row.source === 'snapshot') t.snapshot += priced
   if (row.source === 'history') t.history += priced
+  if (row.source === 'neighbor') t.neighbor += priced
+  if (row.kind === 'image') t.images += row.quantity
+  if (row.kind === 'search' || row.kind === 'request') t.calls += row.quantity
+  if (row.source === 'groupPrice' || row.source === 'accountPrice' || row.source === 'recordPrice') t.fixed += priced
   t.base += units(row.base)
   t.original += units(row.original)
   t.cost += units(row.cost)
@@ -47,7 +52,7 @@ export function groupCosts(rows: CostRow[], dimension: Dimension, wallet: boolea
   for (const row of rows) {
     const key = JSON.stringify({
       host: row.host, day: row.day, model: row.model, account: row.account_id, group: row.group_id,
-      rates: [row.host, row.account_id, row.group_id, row.requested, row.model, row.user_rate, row.rate, row.declared_rate, row.conversion, row.source]
+      rates: [row.host, row.account_id, row.group_id, row.requested, row.model, row.user_rate, row.rate, row.declared_rate, row.conversion, row.source, row.kind, row.tier, row.unit_price, row.group_price]
     }[dimension])
     let bucket = buckets.get(key)
     if (!bucket) {
