@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"github.com/Wei-Shaw/sub2api/internal/service"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -13,10 +12,32 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
 	_ "github.com/lib/pq"
 	"github.com/stretchr/testify/require"
 )
+
+func TestFinanceRouteRegistrationAndSession(t *testing.T) {
+	router := gin.New()
+	h := &DashboardHandler{finance: &financeConsole{}}
+	h.RegisterFinance(router.Group("/api/v1/admin"))
+
+	for _, op := range []string{"device", "revoke"} {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/finance/"+op, strings.NewReader("{}"))
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		require.Equal(t, http.StatusNotFound, w.Code, op)
+	}
+	for _, endpoint := range []string{"book", "settings"} {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/finance/"+endpoint, nil)
+		req.Header.Set("Authorization", "Bearer "+strings.Repeat("a", 43))
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		require.Equal(t, http.StatusForbidden, w.Code, endpoint)
+		require.Equal(t, "private, no-store", w.Header().Get("Cache-Control"))
+	}
+}
 
 type fakeCostRepo struct{ service.UsageLogRepository }
 
@@ -58,8 +79,7 @@ func TestFinancePostgres(t *testing.T) {
 	require.Equal(t, "3", val("select count(*) from hy_finance_events"))
 	require.Equal(t, "0", val("select count(*) from hy_finance_outbox"))
 	f := &financeConsole{db: db, secrets: finCipher{}}
-	h := &DashboardHandler{finance: f}
-	call := func(method, path, payload, token string, want int) map[string]any {
+	call := func(method, path, payload string, want int) map[string]any {
 		t.Helper()
 		w := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(w)
@@ -67,15 +87,11 @@ func TestFinancePostgres(t *testing.T) {
 		c.Request.Header.Set("Content-Type", "application/json")
 		c.Set("finance_actor", int64(1))
 		if method == "POST" {
-			c.Params = gin.Params{{Key: "op", Value: path}}
-			f.write(c)
+			f.write(c, path)
 		} else if path == "settings" {
 			f.settings(c)
-		} else if strings.HasPrefix(path, "mobile") {
-			c.Request.Header.Set("Authorization", "Bearer "+token)
-			h.MobileFinance(c)
 		} else {
-			f.book(c, false)
+			f.book(c)
 		}
 		require.Equal(t, want, w.Code, w.Body.String())
 		var b struct{ Data map[string]any }
@@ -83,8 +99,11 @@ func TestFinancePostgres(t *testing.T) {
 		require.NotContains(t, w.Body.String(), "fixture-secret")
 		return b.Data
 	}
-	call("POST", "settings", `{"enabled":true,"threshold":"100","daily":true,"app_id":"cli_example0123","recipient":"oc_example12345","secret":"fixture-secret"}`, "", 200)
-	require.Equal(t, true, call("GET", "settings", "", "", 200)["configured"])
+	call("POST", "settings", `{"enabled":true,"threshold":"100","daily":true,"app_id":"cli_example0123","recipient":"oc_example12345","secret":"fixture-secret"}`, 200)
+	settings := call("GET", "settings", "", 200)
+	require.Equal(t, true, settings["configured"])
+	_, hasDevices := settings["devices"]
+	require.False(t, hasDevices)
 	exec(`BEGIN;insert into redeem_codes(id,used_by,code,type,status,value,used_at) values(14,2,'rolled','balance','used',20,now());ROLLBACK;`)
 	require.Equal(t, "0", val("select count(*) from hy_finance_outbox"))
 	exec(`insert into payment_orders(id,user_id,amount,pay_amount,bonus_amount,recharge_code,payment_type,order_type,paid_at,status) values(2,2,21,20,1,'p2','aipay','balance',now(),'RECHARGING');
@@ -96,13 +115,13 @@ func TestFinancePostgres(t *testing.T) {
 	require.Equal(t, "3", val("select count(*) from hy_finance_outbox"))
 	exec(financeChecks)
 	f.dashboard = service.NewDashboardService(fakeCostRepo{}, nil, nil, nil)
-	require.EqualValues(t, 4, call("GET", "book?view=cost", "", "", 200)["cost"])
+	require.EqualValues(t, 4, call("GET", "book?view=cost", "", 200)["cost"])
 	exec("UPDATE hy_finance_settings SET credit_cny=1,cost_cny=1")
 	require.NoError(t, f.checkCost(context.Background(), "2026-01-02"))
 	require.NoError(t, f.checkCost(context.Background(), "2026-01-02"))
 	require.Equal(t, "1", val("select count(*) from hy_finance_events where kind='alert'"))
 	exec(financeDaily)
-	b := call("GET", "book", "", "", 200)
+	b := call("GET", "book", "", 200)
 	require.EqualValues(t, 26, b["net"])
 	require.EqualValues(t, 78, b["pending"])
 	require.EqualValues(t, 70, b["estimated"])
@@ -110,25 +129,15 @@ func TestFinancePostgres(t *testing.T) {
 	date := time.Now().In(userAnalyticsZone).Format(time.DateOnly)
 	item := val("select id from hy_finance_events where source='code:16'")
 	single := "{\"id\":" + item + ",\"day\":\"" + date + "\",\"reason\":\"manual\",\"amount\":\"46.75\"}"
-	call("POST", "confirm", single, "", 200)
-	call("POST", "confirm", single, "", 409)
+	call("POST", "confirm", single, 200)
+	call("POST", "confirm", single, 409)
 	batch := "{\"items\":[{\"id\":" + val("select id from hy_finance_events where source='code:12'") + "}],\"day\":\"" + date + "\",\"reason\":\"batch\"}"
-	call("POST", "batch", batch, "", 200)
-	call("POST", "batch", batch, "", 409)
+	call("POST", "batch", batch, 200)
+	call("POST", "batch", batch, 409)
 	expense := `{"amount":"5.75","channel":"fee","label":"0123456789abcdef","reason":"fee","day":"` + date + `"}`
-	call("POST", "expense", expense, "", 200)
-	call("POST", "expense", expense, "", 409)
-	require.EqualValues(t, 87, call("GET", "book", "", "", 200)["net"])
-	dev := call("POST", "device", `{"label":"phone"}`, "", 200)["token"].(string)
-	call("GET", "mobile", "", "", 401)
-	mobile := call("GET", "mobile", "", dev, 200)
-	for _, x := range mobile["rows"].([]any) {
-		require.Nil(t, x.(map[string]any)["note"])
-		require.Nil(t, x.(map[string]any)["reason"])
-	}
-	call("GET", "mobile?view=pulse", "", dev, 200)
-	call("POST", "revoke", `{"id":1}`, "", 200)
-	call("GET", "mobile", "", dev, 401)
+	call("POST", "expense", expense, 200)
+	call("POST", "expense", expense, 409)
+	require.EqualValues(t, 87, call("GET", "book", "", 200)["net"])
 	attempts := 0
 	f.http = &http.Client{Transport: finTransport(func(r *http.Request) (*http.Response, error) {
 		require.Equal(t, "open.feishu.cn", r.URL.Host)

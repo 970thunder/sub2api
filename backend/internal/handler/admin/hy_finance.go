@@ -2,10 +2,7 @@ package admin
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -45,30 +42,11 @@ func (h *DashboardHandler) RegisterFinance(admin *gin.RouterGroup) {
 		c.Set("finance_actor", sub.UserID)
 		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 32768)
 	})
-	g.GET("/book", func(c *gin.Context) { h.finance.book(c, false) })
+	g.GET("/book", func(c *gin.Context) { h.finance.book(c) })
 	g.GET("/settings", func(c *gin.Context) { h.finance.settings(c) })
-	g.POST("/:op", func(c *gin.Context) { h.finance.write(c) })
-}
-func financeDigest(s string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(s))) }
-func (h *DashboardHandler) MobileFinance(c *gin.Context) {
-	c.Header("Cache-Control", "private, no-store")
-	token, ok := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
-	var yes bool
-	if !ok || len(token) != 43 || h.finance == nil {
-		response.Error(c, 401, "Device authorization required")
-		return
+	for _, op := range []string{"confirm", "batch", "expense", "retry", "settings"} {
+		g.POST("/"+op, func(c *gin.Context) { h.finance.write(c, op) })
 	}
-	ctx, cancel := context.WithTimeout(c.Request.Context(), 3*time.Second)
-	defer cancel()
-	if err := h.finance.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM hy_finance_devices d JOIN users u ON u.id=d.actor WHERE d.token_digest=$1 AND d.revoked_at IS NULL AND d.expires_at>now() AND u.role='admin' AND u.status='active' AND u.deleted_at IS NULL)`, financeDigest(token)).Scan(&yes); err != nil {
-		response.Error(c, 503, "Device service unavailable")
-		return
-	}
-	if !yes {
-		response.Error(c, 401, "Device authorization required")
-		return
-	}
-	h.finance.book(c, true)
 }
 
 const financeQuery = `
@@ -82,7 +60,7 @@ WITH bounds AS (
  SELECT * FROM period WHERE ($3='' OR kind=$3 OR ($3='pending' AND pending)) AND ($4::bigint=0 OR user_id=$4)
 ), page AS (
  SELECT id,kind,user_id,actor,occurred,credits,before_balance,after_balance,bonus,cash,currency,channel,paid_at,ref,
-  historic,revision,pending,confirmed_by,CASE WHEN NOT $6 THEN note END note,CASE WHEN NOT $6 THEN reason END reason,
+  historic,revision,pending,confirmed_by,note,reason,
   (SELECT state FROM hy_finance_outbox o WHERE o.event_id=selected.id) delivery
  FROM selected ORDER BY occurred DESC,id DESC LIMIT 50 OFFSET $5
 ), daily AS (
@@ -93,7 +71,6 @@ WITH bounds AS (
 )
 SELECT json_build_object(
  'as_of',now(),'from',$1::date,'to',$2::date,
- 'cursor',(SELECT coalesce(max(id),0) FROM hy_finance_events WHERE NOT historic),
  'total',(SELECT count(*) FROM selected),
  'rows',coalesce((SELECT json_agg(page) FROM page),'[]'),
  'issued',coalesce((SELECT sum(credits) FROM period WHERE credits>0),0),
@@ -114,7 +91,7 @@ SELECT json_build_object(
  'rates',(SELECT json_build_object('credit',credit_cny,'cost',cost_cny) FROM hy_finance_settings)
 )`
 
-func (f *financeConsole) book(c *gin.Context, mobile bool) {
+func (f *financeConsole) book(c *gin.Context) {
 	start, end, ok := upstreamPeriod(c, time.Now())
 	page, err := strconv.Atoi(c.DefaultQuery("page", "1"))
 	uid, e := strconv.ParseInt(c.DefaultQuery("user", "0"), 10, 64)
@@ -125,12 +102,10 @@ func (f *financeConsole) book(c *gin.Context, mobile bool) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 12*time.Second)
 	defer cancel()
 	var raw json.RawMessage
-	if mobile && c.Query("view") == "pulse" {
-		err = f.db.QueryRowContext(ctx, `SELECT json_build_object('cursor',coalesce(max(id) FILTER(WHERE NOT historic),0),'pending',count(*) FILTER(WHERE pending)) FROM hy_finance_book`).Scan(&raw)
-	} else if c.Query("view") == "cost" {
+	if c.Query("view") == "cost" {
 		raw, err = f.costSummary(ctx, start, end)
 	} else {
-		err = f.db.QueryRowContext(ctx, financeQuery, start, end, c.Query("kind"), uid, 50*(page-1), mobile).Scan(&raw)
+		err = f.db.QueryRowContext(ctx, financeQuery, start, end, c.Query("kind"), uid, 50*(page-1)).Scan(&raw)
 	}
 	if err != nil {
 		response.Error(c, 503, "Finance report unavailable")
@@ -168,7 +143,6 @@ func (f *financeConsole) costSummary(ctx context.Context, start, end string) (js
 func (f *financeConsole) settings(c *gin.Context) {
 	var raw json.RawMessage
 	err := f.db.QueryRowContext(c.Request.Context(), `SELECT json_build_object('enabled',enabled,'app_id',app_id,'recipient',recipient,'configured',secret_enc<>'','daily',daily,'threshold',threshold,'credit',credit_cny,'cost',cost_cny,'generation',generation,
- 'devices',coalesce((SELECT json_agg(x) FROM (SELECT id,label,expires_at,actor FROM hy_finance_devices WHERE revoked_at IS NULL AND expires_at>now() ORDER BY id DESC)x),'[]'),
  'queue',coalesce((SELECT json_agg(x) FROM (SELECT id,event_id,state,attempts,result,due,sent_at FROM hy_finance_outbox ORDER BY (state='failed') DESC,id DESC LIMIT 50)x),'[]')) FROM hy_finance_settings`).Scan(&raw)
 	if err != nil {
 		response.Error(c, 503, "Settings unavailable")
@@ -191,7 +165,7 @@ var financeRecipient = regexp.MustCompile(`^(oc|ou)_[A-Za-z0-9_-]{10,90}$`)
 var financeApp = regexp.MustCompile(`^cli_[a-zA-Z0-9]{8,50}$`)
 
 func positiveRate(v string) bool { return financeRate.MatchString(v) && strings.Trim(v, "0.") != "" }
-func (f *financeConsole) write(c *gin.Context) {
+func (f *financeConsole) write(c *gin.Context, op string) {
 	var r financeRequest
 	if c.ShouldBindJSON(&r) != nil {
 		response.BadRequest(c, "Invalid request")
@@ -206,7 +180,6 @@ func (f *financeConsole) write(c *gin.Context) {
 		return
 	}
 	defer tx.Rollback()
-	op := c.Param("op")
 	result := gin.H{"saved": true}
 	detail := ""
 	r.Reason = strings.TrimSpace(r.Reason)
@@ -259,23 +232,6 @@ func (f *financeConsole) write(c *gin.Context) {
 		}
 		err = tx.QueryRowContext(ctx, `INSERT INTO hy_finance_events(source,kind,actor,occurred,cash,paid_at,channel,note) VALUES('expense:'||$1,'expense',$2,$3::date::timestamp AT TIME ZONE 'Asia/Shanghai',-$4::numeric,$3::date::timestamp AT TIME ZONE 'Asia/Shanghai',$5,$6) ON CONFLICT DO NOTHING RETURNING id`, r.Label, actor, r.Day, r.Amount, r.Channel, r.Reason).Scan(&r.ID)
 		detail = fmt.Sprintf("#%d CNY %s", r.ID, r.Amount)
-	case "device":
-		if len([]rune(r.Label)) > 50 || strings.TrimSpace(r.Label) == "" {
-			response.BadRequest(c, "Device label required")
-			return
-		}
-		buf := make([]byte, 32)
-		if _, err = rand.Read(buf); err != nil {
-			response.Error(c, 503, "Device unavailable")
-			return
-		}
-		token := base64.RawURLEncoding.EncodeToString(buf)
-		err = tx.QueryRowContext(ctx, `INSERT INTO hy_finance_devices(actor,label,token_digest,expires_at) VALUES($1,$2,$3,now()+interval '30 days') RETURNING id`, actor, r.Label, financeDigest(token)).Scan(&r.ID)
-		result["token"] = token
-		detail = fmt.Sprintf("#%d", r.ID)
-	case "revoke":
-		err = tx.QueryRowContext(ctx, `UPDATE hy_finance_devices SET revoked_at=now() WHERE id=$1 AND revoked_at IS NULL RETURNING id`, r.ID).Scan(&r.ID)
-		detail = fmt.Sprintf("#%d", r.ID)
 	case "retry":
 		err = tx.QueryRowContext(ctx, `UPDATE hy_finance_outbox SET state='queued',due=now(),attempts=0 WHERE id=$1 AND state='failed' AND generation=(SELECT generation FROM hy_finance_settings WHERE enabled) RETURNING id`, r.ID).Scan(&r.ID)
 		detail = fmt.Sprintf("#%d", r.ID)

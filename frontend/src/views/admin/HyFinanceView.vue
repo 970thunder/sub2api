@@ -67,7 +67,6 @@ interface Settings {
   generation: number
   credit: number | null
   cost: number | null
-  devices: { id: number; label: string; expires_at: string }[]
   queue: { id: number; event_id: number; state: string; attempts: number; result: string }[]
 }
 const app = useAppStore(),
@@ -132,9 +131,7 @@ const modal = ref(''),
   reason = ref(''),
   paid = ref(date()),
   channel = ref('server'),
-  label = ref(''),
   secret = ref(''),
-  token = ref(''),
   requestID = ref('')
 const trendMax = computed(() => Math.max(1, ...(book.value?.series || []).map((d) => Math.abs(d.net))))
 const margin = computed(() => {
@@ -198,7 +195,6 @@ async function load() {
   }
 }
 watch(tab, () => {
-  token.value = ''
   secret.value = ''
   void load()
 })
@@ -215,11 +211,9 @@ async function submit(op: string, payload: object) {
   if (saving.value) return
   saving.value = true
   try {
-    const { data } = await apiClient.post<{ token?: string }>(root + op, payload)
-    token.value = data.token || ''
+    await apiClient.post(root + op, payload)
     secret.value = ''
     modal.value = ''
-    label.value = ''
     app.showSuccess('已保存')
     await load()
   } catch {
@@ -366,26 +360,6 @@ function csv() {
             >
             <button class="accent" :disabled="saving">保存设置</button>
           </form>
-        </section>
-        <section>
-          <h2>安卓只读设备</h2>
-          <p>有效期 30 天。仅在受信任的设备上输入授权码。撤销后该设备将无法刷新数据。</p>
-          <form class="tools" @submit.prevent="submit('device', { label })">
-            <input v-model.trim="label" placeholder="设备名称" maxlength="50" required /><button
-              :disabled="saving"
-            >
-              生成设备授权码
-            </button>
-          </form>
-          <div v-if="token" class="warn">
-            <p>仅显示一次，请勿转发</p>
-            <code>{{ token }}</code
-            ><button @click="token = ''">隐藏</button>
-          </div>
-          <div v-for="d in settings.devices" :key="d.id" class="spread row">
-            <span>{{ d.label }} · {{ stamp(d.expires_at) }} 到期</span
-            ><button :disabled="saving" @click="submit('revoke', { id: d.id })">撤销</button>
-          </div>
         </section>
         <section>
           <h2>飞书投递</h2>

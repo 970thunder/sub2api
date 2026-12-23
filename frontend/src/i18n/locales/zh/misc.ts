@@ -384,8 +384,10 @@ export default {
     qr: {
       scanToPay: '请扫码支付',
       scanAlipay: '支付宝扫码支付',
+      scanAlipayCheckout: '扫码打开支付宝收银台',
       scanWxpay: '微信扫码支付',
       scanAlipayHint: '请使用手机打开支付宝，扫描二维码完成支付',
+      scanAlipayCheckoutHint: '请用手机扫描二维码打开支付宝官方收银台，并在收银台确认付款',
       scanWxpayHint: '请使用手机打开微信，扫描二维码完成支付',
       payInNewWindow: '请在新窗口中完成支付',
       payInNewWindowHint: '支付页面已在新窗口打开，请在新窗口中完成支付后返回此页面',
@@ -476,7 +478,7 @@ export default {
       wechatSwitchBrowserHint: '请改用电脑端微信扫码，或在外部浏览器重新打开本页后再试。',
       mobilePaymentFallbackToQr: '当前商户未开通移动支付，已自动切换为扫码支付。',
       alipayDesktopUnavailable: '当前支付宝桌面支付未成功生成二维码。',
-      alipayDesktopQrHint: '电脑端支付宝应展示扫码单，请刷新后重试，或确认浏览器未拦截当前支付页。',
+      alipayDesktopQrHint: '若多次失败，请先到订单记录核对付款状态，再将订单号提供给管理员检查支付宝渠道。',
       alipayMobileUnavailable: '当前页面未成功跳转到支付宝。',
       alipayMobileOpenHint: '请允许当前页面打开支付宝 App，或改用系统浏览器重新发起支付。',
       // Structured error codes (reason strings from backend ApplicationError)

@@ -269,6 +269,60 @@ describe('PaymentStatusPanel', () => {
     wrapper.unmount()
   })
 
+  it('renders a scan-to-open QR when desktop page-pay returns only a checkout URL', async () => {
+    const payUrl = 'https://openapi.alipay.com/gateway.do?method=alipay.trade.page.pay&sign=fixture'
+    const wrapper = mount(PaymentStatusPanel, {
+      props: {
+        orderId: 43,
+        amount: 12,
+        payAmount: 12,
+        qrCode: '',
+        payUrl,
+        expiresAt: '2099-01-01T12:30:00Z',
+        paymentType: 'alipay',
+        orderType: 'balance',
+        outTradeNo: 'sub2_page_pay_43',
+      },
+      global: { stubs: { Icon: true } },
+    })
+
+    await flushPromises()
+
+    expect(wrapper.find('canvas').exists()).toBe(true)
+    expect(toCanvas).toHaveBeenCalledWith(expect.any(HTMLCanvasElement), payUrl, expect.any(Object))
+    expect(wrapper.text()).toContain('payment.qr.scanAlipayCheckout')
+    expect(wrapper.text()).toContain('payment.qr.openPayWindow')
+
+    wrapper.unmount()
+  })
+
+  it('keeps the official checkout link visible if the fallback URL is too large to encode', async () => {
+    const payUrl = `https://openapi.alipay.com/gateway.do?sign=${'x'.repeat(5000)}`
+    toCanvas.mockRejectedValueOnce(new Error('QR capacity exceeded'))
+    const wrapper = mount(PaymentStatusPanel, {
+      props: {
+        orderId: 44,
+        amount: 12,
+        payAmount: 12,
+        qrCode: '',
+        payUrl,
+        expiresAt: '2099-01-01T12:30:00Z',
+        paymentType: 'alipay',
+        orderType: 'balance',
+      },
+      global: { stubs: { Icon: true } },
+    })
+
+    await flushPromises()
+
+    const checkoutLink = wrapper.get('[data-test="alipay-checkout-link"]')
+    expect(checkoutLink.attributes('href')).toBe(payUrl)
+    expect(checkoutLink.attributes('target')).toBe('_blank')
+    expect(wrapper.find('canvas').exists()).toBe(false)
+
+    wrapper.unmount()
+  })
+
   it('keeps the QR fallback hidden until the Alipay app launch times out', async () => {
     const originalLocation = window.location
     const originalHidden = Object.getOwnPropertyDescriptor(document, 'hidden')

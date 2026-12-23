@@ -183,7 +183,7 @@
       <div class="card p-6">
         <div class="flex flex-col items-center space-y-4">
           <p class="text-lg font-semibold text-gray-900 dark:text-white">{{ scanTitle }}</p>
-          <div :class="['relative rounded-lg border-2 p-4', qrBorderClass]">
+          <div v-if="!qrRenderFailed" :class="['relative rounded-lg border-2 p-4', qrBorderClass]">
             <canvas ref="qrCanvas" class="mx-auto"></canvas>
             <!-- Brand logo overlay -->
             <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
@@ -192,8 +192,18 @@
               </span>
             </div>
           </div>
+          <a
+            v-else-if="payUrl"
+            data-test="alipay-checkout-link"
+            :href="payUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-alipay"
+          >
+            {{ t('payment.qr.openPayWindow') }}
+          </a>
           <p v-if="scanHint" class="text-center text-sm text-gray-500 dark:text-gray-400">{{ scanHint }}</p>
-          <button v-if="payUrl" class="btn btn-secondary text-sm" @click="reopenPopup">
+          <button v-if="payUrl && !qrRenderFailed" class="btn btn-secondary text-sm" @click="reopenPopup">
             {{ t('payment.qr.openPayWindow') }}
           </button>
         </div>
@@ -283,6 +293,7 @@ const appStore = useAppStore()
 
 const qrCanvas = ref<HTMLCanvasElement | null>(null)
 const qrUrl = ref('')
+const qrRenderFailed = ref(false)
 const remainingSeconds = ref(0)
 const cancelling = ref(false)
 const creditPending = ref(false)
@@ -314,6 +325,7 @@ const VERIFY_RETRY_MAX_ATTEMPTS = 6
 
 const isAlipay = computed(() => isBuiltInAlipayMethod(props.paymentType))
 const isWxpay = computed(() => isBuiltInWxpayMethod(props.paymentType))
+const isAlipayCheckoutQr = computed(() => isAlipay.value && !props.qrCode && !!props.payUrl)
 const isMobileAlipayDeepLink = computed(() => props.mobileAlipayDeepLink === true && isAlipay.value && !!qrUrl.value)
 const showQRCode = computed(() => !!qrUrl.value && (!isMobileAlipayDeepLink.value || deepLinkFallbackVisible.value))
 
@@ -336,12 +348,14 @@ const qrLogoIcon = computed(() => {
 })
 
 const scanTitle = computed(() => {
+  if (isAlipayCheckoutQr.value) return t('payment.qr.scanAlipayCheckout')
   if (isAlipay.value) return t('payment.qr.scanAlipay')
   if (isWxpay.value) return t('payment.qr.scanWxpay')
   return t('payment.qr.scanToPay')
 })
 
 const scanHint = computed(() => {
+  if (isAlipayCheckoutQr.value) return t('payment.qr.scanAlipayCheckoutHint')
   if (isAlipay.value) return t('payment.qr.scanAlipayHint')
   if (isWxpay.value) return t('payment.qr.scanWxpayHint')
   return ''
@@ -382,10 +396,18 @@ function setOutcome(next: PaymentOutcome) {
 async function renderQR() {
   await nextTick()
   if (!showQRCode.value || !qrCanvas.value || !qrUrl.value) return
-  await QRCode.toCanvas(qrCanvas.value, qrUrl.value, {
-    width: 220, margin: 2,
-    errorCorrectionLevel: 'M',
-  })
+  qrRenderFailed.value = false
+  try {
+    await QRCode.toCanvas(qrCanvas.value, qrUrl.value, {
+      width: 220, margin: 2,
+      errorCorrectionLevel: 'M',
+    })
+  } catch {
+    // Page-pay returns a signed checkout URL, so render a QR for that official
+    // checkout URL to support phone-to-desktop handoff. Keep a direct link if
+    // the signed URL exceeds the QR encoder's capacity.
+    qrRenderFailed.value = true
+  }
 }
 
 function updateDeepLinkState(state: AlipayDeepLinkState) {
@@ -518,7 +540,7 @@ function cleanup() {
 }
 
 // Initialize on mount
-qrUrl.value = props.qrCode
+qrUrl.value = props.qrCode || (isAlipay.value ? (props.payUrl || '') : '')
 verifyAttempts = 0
 lastVerifyAt = 0
 let seconds = 30 * 60
