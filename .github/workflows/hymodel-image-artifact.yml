@@ -1,0 +1,75 @@
+name: HyModel Image Artifact
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing HyModel tag to build as a temporary image artifact
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hymodel-image-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate release tag
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-hy\.[0-9]+$ ]]; then
+            echo "Invalid HyModel release tag" >&2
+            exit 1
+          fi
+
+      - name: Check out release source
+        uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 1
+
+      - name: Verify source version
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          expected="${RELEASE_TAG#v}"
+          actual="$(tr -d '\r\n' < backend/cmd/server/VERSION)"
+          test "$actual" = "$expected"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build image
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          version="${RELEASE_TAG#v}"
+          commit="$(git rev-parse HEAD)"
+          date="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          docker buildx build \
+            --platform linux/amd64 \
+            --load \
+            --file Dockerfile \
+            --tag "sub2api-hymodel:${version}" \
+            --build-arg "VERSION=${version}" \
+            --build-arg "COMMIT=${commit}" \
+            --build-arg "DATE=${date}" \
+            .
+          docker save "sub2api-hymodel:${version}" -o hymodel-image.tar
+          sha256sum hymodel-image.tar | tee hymodel-image.tar.sha256
+
+      - name: Upload temporary image artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: hymodel-image-${{ inputs.tag }}
+          path: |
+            hymodel-image.tar
+            hymodel-image.tar.sha256
+          if-no-files-found: error
+          retention-days: 1
