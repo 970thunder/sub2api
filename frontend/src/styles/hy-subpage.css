@@ -1,0 +1,279 @@
+/* Console surfaces are inherited only inside the signed-in user workspace. */
+.user-shell-console,
+body:has(.user-shell-console) :is(.modal-content, .select-dropdown-portal) {
+  --hy-panel: #fff;
+  --hy-control: #f5f8fd;
+  --hy-line: #ced9e9;
+  --hy-action: linear-gradient(120deg, #376fb9, #29549d);
+  --hy-selected: #2f62a8;
+}
+.hy-subpage {
+  --hy-bar-height: 72px;
+  --hy-title-height: 112px;
+}
+html.dark .user-shell-console,
+html.dark body:has(.user-shell-console) :is(.modal-content, .select-dropdown-portal) {
+  --hy-selected: #ff784c;
+  --hy-panel: #202024;
+  --hy-control: #2b2a2f;
+  --hy-line: #48464c;
+  --hy-action: linear-gradient(120deg, #d94418, #bb3010);
+}
+.user-shell-console .hy-header-crumb strong {
+  max-width: min(25vw, 340px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.user-shell-console .hy-drawer-overlay {
+  z-index: 35;
+}
+.user-shell-console .sidebar-nav {
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+}
+.user-shell-console .sidebar-link .sidebar-label {
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.user-shell-console .sidebar-svg-icon :is(svg, path)[stroke="#000"],
+.user-shell-console .sidebar-svg-icon :is(svg, path)[stroke="#000000"] {
+  stroke: currentColor;
+}
+.user-shell-console .sidebar-svg-icon :is(svg, path)[fill="#000"],
+.user-shell-console .sidebar-svg-icon :is(svg, path)[fill="#000000"] {
+  fill: currentColor;
+}
+.hy-page-heading {
+  min-height: var(--hy-title-height);
+  padding: 18px var(--space);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 7px;
+  overflow-wrap: anywhere;
+}
+.hy-page-heading h1 {
+  color: var(--fg);
+  font-size: clamp(23px, 2vw, 30px);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+.hy-page-heading p {
+  color: var(--sub);
+  line-height: 1.5;
+}
+@media (min-width: 721px) {
+  .hy-subpage .hy-sky {
+    height: 486px;
+    mask-image: linear-gradient(#000 42%, transparent 100%);
+  }
+}
+.hy-subpage .hy-sky::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--bg), transparent 66%);
+  opacity: .6;
+}
+.hy-subpage .user-shell-main {
+  line-height: 1.5;
+}
+.hy-subpage .table-page-layout:not(.mobile-mode),
+.hy-subpage .user-shell-main .custom-page-layout {
+  height: calc(100dvh - var(--hy-bar-height) - var(--hy-title-height) - 20px);
+  min-height: 380px;
+}
+.hy-subpage .table-page-layout {
+  gap: var(--gap);
+}
+.hy-subpage .table-page-layout.mobile-mode {
+  height: auto;
+}
+.hy-subpage .user-shell-main .card:not(.mobile-mode .table-scroll-container),
+.hy-subpage .layout-section-fixed > .border-t,
+.hy-subpage .hy-payment-tabs {
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: var(--r);
+  box-shadow: var(--shadow);
+}
+.hy-subpage .layout-section-fixed > .border-t,
+.hy-subpage .hy-payment-tabs {
+  border-radius: 15px;
+}
+.hy-subpage .hy-payment-tabs > .shadow {
+  background: var(--highlight);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+html .hy-subpage .user-shell-main .table-wrapper :is(.table-header, .sticky-header-cell) {
+  color: var(--sub);
+  background: var(--hy-control);
+}
+/* Sticky columns must remain opaque when the table scrolls horizontally. */
+.hy-subpage .user-shell-main .table-wrapper .table-body,
+.hy-subpage .user-shell-main .table-wrapper tbody .sticky-col {
+  background: var(--hy-panel);
+}
+.hy-subpage .table-wrapper :is(td, th, tr, tbody) {
+  border-color: var(--edge);
+}
+.hy-subpage .user-shell-main .table-wrapper tbody tr:hover,
+.hy-subpage .user-shell-main .table-wrapper tbody tr:hover .sticky-col,
+html .hy-subpage .user-shell-main .table-wrapper th.cursor-pointer:hover {
+  background-color: color-mix(in srgb, var(--hy-panel), var(--accent) 7%);
+}
+html .hy-subpage .user-shell-main :is(.btn-secondary, .input, .select-trigger, .date-picker-trigger):not(.select-trigger-error, .input-error, :disabled),
+.hy-subpage .layout-section-fixed .bg-white.border,
+.hy-subpage .table-page-layout.mobile-mode .bg-white.border,
+.hy-subpage .hy-amounts > button.bg-white {
+  background-color: var(--hy-panel);
+  color: var(--fg);
+  border-color: var(--hy-line);
+  border-radius: 12px;
+}
+html .hy-subpage .user-shell-main .card :is(.input, .select-trigger, .date-picker-trigger),
+.hy-subpage .hy-amounts > button.bg-white {
+  background-color: var(--hy-control);
+}
+.hy-subpage .hy-amounts > button.bg-white.border-red-200 {
+  border-color: color-mix(in srgb, #eb4b48 50%, transparent);
+}
+.hy-subpage .hy-amounts > button:hover,
+html .hy-subpage .user-shell-main :is(.btn-secondary, .select-trigger, .date-picker-trigger):not(.select-trigger-error):hover,
+html .hy-subpage .user-shell-main :is(.input:focus, .select-trigger-open, .date-picker-trigger-open):not(.input-error, .select-trigger-error) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--highlight);
+}
+.hy-subpage .btn-primary {
+  background: var(--hy-action);
+  color: white;
+  box-shadow: 0 5px 16px var(--glow);
+}
+.hy-subpage .btn-primary:enabled:hover {
+  filter: brightness(1.09);
+}
+.hy-subpage :is(.text-primary-500, .text-primary-600, .text-primary-700, .text-primary-800) {
+  color: var(--accent);
+}
+.hy-subpage :is(.bg-primary-50, .bg-primary-100) {
+  background-color: var(--highlight);
+}
+.hy-subpage :is(button, a):is(.border-primary-500, .border-primary-600) {
+  border-color: var(--accent);
+}
+.hy-subpage :is(.text-gray-400, .text-gray-500):not(:disabled) {
+  color: var(--mut);
+}
+.hy-subpage .input::placeholder {
+  color: var(--mut);
+}
+.hy-subpage input[type="checkbox"] {
+  accent-color: var(--accent);
+}
+.user-shell-console .hy-tools .dropdown,
+.user-shell-console .hy-funds > div,
+.hy-subpage .date-picker-dropdown {
+  background: var(--hy-panel);
+  border-color: var(--hy-line);
+}
+.hy-subpage .user-shell-main .table-wrapper {
+  border-radius: 16px;
+}
+.hy-subpage .user-shell-main .code {
+  background: var(--highlight);
+  color: var(--accent);
+}
+.hy-subpage .user-shell-main .from-primary-500.to-primary-600 {
+  background: var(--hy-action);
+  box-shadow: 0 6px 16px var(--glow);
+}
+.hy-subpage .user-shell-main .hy-redeem-balance {
+  background: url('/hymodel/wallet-mountain.svg') right bottom / auto 85% no-repeat,
+    linear-gradient(120deg, #183859, #376693);
+}
+html.dark .hy-subpage .user-shell-main .hy-redeem-balance {
+  background: url('/hymodel/wallet-eclipse.svg') right bottom / auto 85% no-repeat,
+    linear-gradient(120deg, #ae2e12, #f4531f);
+}
+.hy-subpage .hy-redeem-balance .text-primary-100 {
+  color: #fff;
+}
+html.dark .hy-subpage .user-shell-main :is(.dark\:bg-dark-900\/60, .dark\:bg-dark-900\/50, .dark\:bg-dark-900\/40) {
+  background-color: #151519aa;
+  --tw-ring-color: var(--edge);
+}
+html.dark .hy-subpage .user-shell-main :is(.dark\:bg-dark-700, .dark\:bg-dark-800):not(.card, .shadow, input) {
+  background-color: var(--hy-control);
+}
+html.dark .hy-subpage .user-shell-main .card .dark\:bg-dark-900.border {
+  background-color: var(--hy-control);
+  border-color: var(--hy-line);
+}
+.hy-subpage .hy-amounts > button {
+  border-radius: 12px;
+}
+/* Vue teleports dialogs and select menus outside AppLayout. */
+body:has(.user-shell-console) :is(.modal-content, .modal-header, .modal-footer, .select-dropdown-portal) {
+  background-color: var(--hy-panel);
+  border-color: var(--hy-line);
+}
+body:has(.user-shell-console) .modal-content :is(.input, .select-trigger):not(.input-error, .select-trigger-error, :disabled) {
+  background-color: var(--hy-control);
+  border-color: var(--hy-line);
+}
+body:has(.user-shell-console) .modal-content :is(.btn-secondary, button[role="switch"][aria-checked="false"]) {
+  background: var(--hy-control);
+  border-color: var(--hy-line);
+}
+body:has(.user-shell-console) .modal-content :is(.bg-primary-500, .bg-primary-600) {
+  background-color: var(--hy-selected);
+}
+body:has(.user-shell-console) .modal-content input[name="key-provider"]:checked + span {
+  border-color: var(--hy-selected);
+  background: color-mix(in srgb, var(--hy-selected) 10%, var(--hy-panel));
+  --tw-ring-color: var(--hy-selected);
+}
+body:has(.user-shell-console) .modal-content .btn-primary {
+  background: var(--hy-action);
+  box-shadow: none;
+}
+body:has(.user-shell-console) .select-dropdown-portal :is(.select-option-focused, .select-option:hover) {
+  background-color: var(--hy-control);
+}
+body:has(.user-shell-console) .select-dropdown-portal .select-option-selected {
+  color: var(--hy-selected);
+  background: color-mix(in srgb, var(--hy-selected) 10%, var(--hy-panel));
+}
+@media (max-width: 720px) {
+  .hy-subpage .hy-page-heading {
+    background: linear-gradient(90deg, var(--bg), transparent 90%);
+  }
+  .hy-subpage .user-shell-main .hy-redeem-balance {
+    background-size: 76% auto, cover;
+  }
+  .hy-subpage {
+    --hy-bar-height: 60px;
+    --hy-title-height: 94px;
+    --r: 16px;
+  }
+  .hy-subpage .hy-page-heading {
+    padding-block: 16px;
+    gap: 4px;
+  }
+  .hy-subpage .hy-page-heading p {
+    font-size: 13px;
+    color: var(--fg);
+  }
+  .hy-subpage .hy-amounts {
+    column-gap: 9px;
+  }
+  .hy-subpage .hy-amounts > button {
+    padding-inline: 4px;
+  }
+  .hy-subpage :is(.btn, .select-trigger, .date-picker-trigger, .input) {
+    min-height: 44px;
+  }
+}

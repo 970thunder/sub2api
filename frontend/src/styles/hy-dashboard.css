@@ -1,5 +1,5 @@
 /* DBACA mountain dawn and ABACA eclipse share one layout. */
-.user-shell-dashboard {
+.user-shell-console {
   font:
     14px 'Segoe UI',
     'Microsoft YaHei',
@@ -29,7 +29,7 @@
   --extra: #57aabb;
   --chart: #396fc4;
 }
-html.dark .user-shell-dashboard {
+html.dark .user-shell-console {
   --accent: #ff6b38;
   --secondary: #ffbf71;
   --aux: #ac98ff;
@@ -48,13 +48,10 @@ html.dark .user-shell-dashboard {
   --glass: #242327c7;
   --shadow: 0 9px 23px #0002;
 }
-.user-shell-dashboard::before,
-.user-shell-dashboard > .user-shell-grid,
-.user-shell-dashboard > .user-shell-aura,
-.user-shell-dashboard > .bg-mesh-gradient {
+.user-shell-console::before {
   display: none;
 }
-.user-shell-dashboard .user-shell-main {
+.user-shell-console .user-shell-main {
   padding: 0 var(--space) 20px;
 }
 .user-dashboard {
@@ -94,12 +91,12 @@ html:not(.dark) .hy-sky:after {
     linear-gradient(90deg, #eef2f8f5 0%, #eef2f8c9 28%, transparent 68%),
     linear-gradient(0deg, #eef2f8 0%, #eef2f8c4 8%, transparent 50%);
 }
-html.dark .user-shell-dashboard .hy-day,
-html:not(.dark) .user-shell-dashboard .hy-night {
+html.dark .user-shell-console .hy-day,
+html:not(.dark) .user-shell-console .hy-night {
   display: none;
 }
 @media (min-width: 1024px) {
-  .user-shell-dashboard .user-shell-content {
+  .user-shell-console .user-shell-content {
     margin-left: var(--side);
   }
 }
@@ -115,7 +112,7 @@ html:not(.dark) .user-shell-dashboard .hy-night {
     transform 0.2s,
     filter 0.2s;
 }
-.user-shell-dashboard :is(a, button, select):focus-visible {
+.user-shell-console :is(a, button, select):focus-visible {
   outline: 3px solid #ff851d;
   outline-offset: 3px;
 }
@@ -609,7 +606,7 @@ html:not(.dark) .hy-wallet .hy-wallet-art {
 html:not(.dark) .hy-cap svg {
   color: var(--accent);
 }
-.user-shell-dashboard .hy-wallet .hy-cap svg {
+.user-shell-console .hy-wallet .hy-cap svg {
   color: white;
 }
 html:not(.dark) .hy-mini {
@@ -740,8 +737,8 @@ html.dark .hy-orb-dollar {
   position: relative;
   z-index: 5;
 }
-html .user-shell-dashboard .hy-period .date-picker-trigger,
-html .user-shell-dashboard .hy-period .select-trigger,
+html .user-shell-console .hy-period .date-picker-trigger,
+html .user-shell-console .hy-period .select-trigger,
 .hy-period .hy-refresh {
   border: 1px solid var(--edge);
   background: var(--surface);
@@ -758,8 +755,8 @@ html .user-shell-dashboard .hy-period .select-trigger,
   align-items: center;
   justify-content: center;
 }
-html .user-shell-dashboard .hy-period .date-picker-trigger span,
-html .user-shell-dashboard .hy-period .select-trigger span {
+html .user-shell-console .hy-period .date-picker-trigger span,
+html .user-shell-console .hy-period .select-trigger span {
   color: inherit;
   font: inherit;
   padding: 0;
@@ -767,15 +764,15 @@ html .user-shell-dashboard .hy-period .select-trigger span {
   min-width: 0;
   line-height: normal;
 }
-html .user-shell-dashboard .hy-period .select-trigger {
+html .user-shell-console .hy-period .select-trigger {
   min-width: 73px;
 }
-html .user-shell-dashboard .hy-period .date-picker-trigger svg,
-html .user-shell-dashboard .hy-period .select-trigger svg {
+html .user-shell-console .hy-period .date-picker-trigger svg,
+html .user-shell-console .hy-period .select-trigger svg {
   color: inherit;
 }
-html .user-shell-dashboard .hy-period .select-trigger svg,
-html .user-shell-dashboard .hy-period .date-picker-chevron svg {
+html .user-shell-console .hy-period .select-trigger svg,
+html .user-shell-console .hy-period .date-picker-chevron svg {
   width: 14px;
   height: 14px;
 }
@@ -834,17 +831,17 @@ html .user-shell-dashboard .hy-period .date-picker-chevron svg {
   .hy-linegraph .hy-anim {
     animation: hy-trace 1s ease-out;
   }
-  .user-shell-dashboard :is(.hy-tools button, .hy-tools > a, .hy-account, .sidebar-link, .hy-period button) {
+  .user-shell-console :is(.hy-tools button, .hy-tools > a, .hy-account, .sidebar-link, .hy-period button) {
     transition:
       transform 0.2s,
       filter 0.2s;
   }
-  .user-shell-dashboard
+  .user-shell-console
     :is(.hy-tools button, .hy-tools > a, .hy-cta, .hy-all, .sidebar-link, .user-dashboard button):hover {
     filter: brightness(1.16);
     transform: translateY(-2px);
   }
-  .user-shell-dashboard
+  .user-shell-console
     :is(.hy-tools button, .hy-tools > a, .hy-cta, .hy-all, .sidebar-link, .user-dashboard button):active {
     transform: scale(0.96);
   }
@@ -863,17 +860,17 @@ html .user-shell-dashboard .hy-period .date-picker-chevron svg {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .user-shell-dashboard * {
+  .user-shell-console * {
     transition: none !important;
     animation: none !important;
   }
-  .user-shell-dashboard :is(.hy-stat, .hy-stat .hy-art, .hy-wallet-art, .sidebar-link:hover) {
+  .user-shell-console :is(.hy-stat, .hy-stat .hy-art, .hy-wallet-art, .sidebar-link:hover) {
     transform: none !important;
   }
 }
 
 /* Navigation keeps its original permission-filtered items. */
-html .user-shell-dashboard .user-shell-sidebar {
+html .user-shell-console .user-shell-sidebar {
   width: var(--hy-sidebar-width);
   background: var(--nav) !important;
   border-color: var(--edge) !important;
@@ -881,14 +878,14 @@ html .user-shell-dashboard .user-shell-sidebar {
   backdrop-filter: none;
   padding: 0 17px 20px;
 }
-.user-shell-dashboard .sidebar-header {
+.user-shell-console .sidebar-header {
   height: 72px;
   padding: 0 11px;
   gap: 10px;
   border: 0;
   flex: none;
 }
-.user-shell-dashboard .sidebar-header .sidebar-logo {
+.user-shell-console .sidebar-header .sidebar-logo {
   width: 40px;
   height: auto;
   flex: 0 0 40px;
@@ -896,7 +893,7 @@ html .user-shell-dashboard .user-shell-sidebar {
   background: none;
   box-shadow: none;
 }
-html .user-shell-dashboard .sidebar-header .sidebar-brand-title {
+html .user-shell-console .sidebar-header .sidebar-brand-title {
   font:
     720 24px 'Segoe UI',
     'Microsoft YaHei',
@@ -904,38 +901,39 @@ html .user-shell-dashboard .sidebar-header .sidebar-brand-title {
   letter-spacing: -1px;
   color: var(--fg) !important;
 }
-.user-shell-dashboard .sidebar-nav {
+.user-shell-console .sidebar-nav {
   padding: 0;
 }
-.user-shell-dashboard .sidebar-section,
-.user-shell-dashboard .user-shell-sidebar > .mt-auto {
+.user-shell-console .sidebar-section,
+.user-shell-console .user-shell-sidebar > .mt-auto {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
-.user-shell-dashboard .sidebar-section small {
+.user-shell-console .sidebar-section small {
   font-size: 12px;
   color: var(--mut);
   margin: 25px 14px 8px;
 }
-.user-shell-dashboard .sidebar-section small:first-child {
+.user-shell-console .sidebar-section small:first-child {
   margin-top: 31px;
 }
-.user-shell-dashboard .user-shell-sidebar > .mt-auto {
+.user-shell-console .user-shell-sidebar > .mt-auto {
   padding: 0;
   border: none;
 }
-.user-shell-dashboard .user-shell-sidebar > .mt-auto:before {
+.user-shell-console .user-shell-sidebar > .mt-auto:before {
   content: '';
   margin: 14px 6px;
   border-top: 1px solid var(--edge);
 }
-html .user-shell-dashboard .user-shell-sidebar .sidebar-link {
+html .user-shell-console .user-shell-sidebar .sidebar-link {
   font:
     500 15px 'Segoe UI',
     'Microsoft YaHei',
     sans-serif;
   margin: 0;
+  flex: none;
   height: 48px;
   gap: 14px;
   border: 0;
@@ -943,17 +941,17 @@ html .user-shell-dashboard .user-shell-sidebar .sidebar-link {
   justify-content: flex-start;
   color: var(--sub) !important;
 }
-html .user-shell-dashboard .user-shell-sidebar .sidebar-link:hover {
+html .user-shell-console .user-shell-sidebar .sidebar-link:hover {
   background: var(--weak) !important;
 }
-html .user-shell-dashboard .user-shell-sidebar .sidebar-link-active {
+html .user-shell-console .user-shell-sidebar .sidebar-link-active {
   color: var(--accent) !important;
   background: var(--highlight) !important;
   font-weight: 650;
   border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent) !important;
   box-shadow: inset 0 1px 10px var(--glow);
 }
-.user-shell-dashboard .sidebar-link-active:not(.sidebar-link-collapsed):after {
+.user-shell-console .sidebar-link-active:not(.sidebar-link-collapsed):after {
   content: '';
   width: 6px;
   height: 6px;
@@ -963,41 +961,41 @@ html .user-shell-dashboard .user-shell-sidebar .sidebar-link-active {
   margin-left: auto;
   box-shadow: 0 0 14px currentColor;
 }
-.user-shell-dashboard .user-shell-sidebar .sidebar-link > svg {
+.user-shell-console .user-shell-sidebar .sidebar-link > :is(svg, .sidebar-svg-icon) {
   flex: none;
   color: var(--ic);
   filter: drop-shadow(0 3px 6px var(--glow));
 }
-.user-shell-dashboard .sidebar-link-active > svg {
+.user-shell-console .sidebar-link-active > :is(svg, .sidebar-svg-icon) {
   --ic: var(--accent);
 }
-.user-shell-dashboard .user-shell-sidebar > .mt-auto button:first-child {
+.user-shell-console .user-shell-sidebar > .mt-auto button:first-child {
   --ic: var(--extra);
 }
-.user-shell-dashboard .user-shell-sidebar > .mt-auto button:last-child {
+.user-shell-console .user-shell-sidebar > .mt-auto button:last-child {
   --ic: var(--aux);
 }
-html .user-shell-dashboard .user-shell-sidebar:has(.sidebar-header-collapsed) {
+html .user-shell-console .user-shell-sidebar:has(.sidebar-header-collapsed) {
   padding-inline: 9px;
 }
-.user-shell-dashboard .sidebar-header-collapsed {
+.user-shell-console .sidebar-header-collapsed {
   padding: 0;
   gap: 0;
   justify-content: center;
 }
-html .user-shell-dashboard .user-shell-sidebar .sidebar-link-collapsed {
+html .user-shell-console .user-shell-sidebar .sidebar-link-collapsed {
   padding: 0;
   gap: 0;
   justify-content: center;
 }
-html .user-shell-dashboard .user-shell-header {
+html .user-shell-console .user-shell-header {
   background: transparent !important;
   position: relative;
   border: 0;
   box-shadow: none;
   backdrop-filter: none;
 }
-.user-shell-dashboard .user-shell-header:after {
+.user-shell-console .user-shell-header:after {
   content: '';
   position: absolute;
   bottom: 0;
@@ -1006,23 +1004,23 @@ html .user-shell-dashboard .user-shell-header {
   height: 1px;
   background: var(--edge);
 }
-.user-shell-dashboard .user-shell-header > div {
+.user-shell-console .user-shell-header > div {
   padding: 0 var(--space);
   height: 72px;
 }
-.hy-dashboard-header-crumb {
+.hy-header-crumb {
   gap: 11px;
   color: var(--sub);
 }
-.hy-dashboard-header-crumb strong {
+.hy-header-crumb strong {
   font-weight: 600;
   color: var(--fg);
 }
-.user-shell-dashboard .hy-tools {
+.user-shell-console .hy-tools {
   gap: 11px;
 }
-html .user-shell-dashboard .hy-tools :is(.hy-bell > button, .hy-language > button, .hy-funds.group.relative),
-.user-shell-dashboard .hy-tools > a {
+html .user-shell-console .hy-tools :is(.hy-bell > button, .hy-language > button, .hy-funds.group.relative),
+.user-shell-console .hy-tools > a {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1037,48 +1035,48 @@ html .user-shell-dashboard .hy-tools :is(.hy-bell > button, .hy-language > butto
   height: 36px;
   background: var(--glass) !important;
 }
-.user-shell-dashboard .hy-tools .hy-bell > button {
+.user-shell-console .hy-tools .hy-bell > button {
   width: 36px;
 }
-.user-shell-dashboard .hy-tools .hy-bell svg {
+.user-shell-console .hy-tools .hy-bell svg {
   flex: none;
 }
-.user-shell-dashboard .hy-tools .hy-language svg {
+.user-shell-console .hy-tools .hy-language svg {
   flex: none;
 }
-.user-shell-dashboard .hy-tools .hy-bell button > span {
+.user-shell-console .hy-tools .hy-bell button > span {
   width: 6px;
   height: 6px;
   right: 8px;
   top: 7px;
 }
-.user-shell-dashboard .hy-tools .hy-bell button > span > span {
+.user-shell-console .hy-tools .hy-bell button > span > span {
   width: 100%;
   height: 100%;
   background: #ff582f;
 }
-.user-shell-dashboard .hy-tools .hy-language > button > svg:last-child {
+.user-shell-console .hy-tools .hy-language > button > svg:last-child {
   width: 13px;
   height: 13px;
   color: inherit;
 }
-.user-shell-dashboard .hy-tools .hy-funds > span:first-of-type {
+.user-shell-console .hy-tools .hy-funds > span:first-of-type {
   font: inherit;
   color: inherit;
 }
-.user-shell-dashboard .hy-tools .dropdown {
+.user-shell-console .hy-tools .dropdown {
   overflow-wrap: anywhere;
 }
-.user-shell-dashboard .hy-funds > span {
+.user-shell-console .hy-funds > span {
   white-space: nowrap;
 }
-.user-shell-dashboard .hy-account {
+.user-shell-console .hy-account {
   gap: 10px;
   margin-left: 6px;
   padding: 0;
   color: var(--fg);
 }
-.user-shell-dashboard .hy-tools .hy-account > div:first-child {
+.user-shell-console .hy-tools .hy-account > div:first-child {
   width: 36px;
   height: 36px;
   border-radius: 50%;
@@ -1088,7 +1086,7 @@ html .user-shell-dashboard .hy-tools :is(.hy-bell > button, .hy-language > butto
   border: 2px solid #ffffff78;
   box-shadow: none;
 }
-.user-shell-dashboard .hy-account > div:nth-child(2) > div:first-child {
+.user-shell-console .hy-account > div:nth-child(2) > div:first-child {
   font-weight: 600;
   color: inherit;
   line-height: normal;
@@ -1097,17 +1095,17 @@ html .user-shell-dashboard .hy-tools :is(.hy-bell > button, .hy-language > butto
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.user-shell-dashboard .hy-account > div:nth-child(2) > div:last-child {
+.user-shell-console .hy-account > div:nth-child(2) > div:last-child {
   display: none;
 }
-.user-shell-dashboard .hy-account > svg {
+.user-shell-console .hy-account > svg {
   color: inherit;
   width: 15px;
   height: 15px;
 }
 /* Narrower screens preserve reading order and resize the artwork. */
 @media (max-width: 1399px) {
-  .user-shell-dashboard {
+  .user-shell-console {
     --space: 24px;
     --gap: 14px;
   }
@@ -1140,7 +1138,7 @@ html .user-shell-dashboard .hy-tools :is(.hy-bell > button, .hy-language > butto
   }
 }
 @media (min-width: 1024px) and (max-width: 1239px), (min-width: 721px) and (max-width: 949px) {
-  .user-shell-dashboard {
+  .user-shell-console {
     --space: 18px;
     --gap: 12px;
   }
@@ -1219,14 +1217,14 @@ html .user-shell-dashboard .hy-tools :is(.hy-bell > button, .hy-language > butto
   }
 }
 @media (max-width: 949px), (min-width: 1024px) and (max-width: 1319px) {
-  .user-shell-dashboard .hy-tools:has(.hy-funds > span:nth-of-type(2), > a) .hy-account > div:nth-child(2),
-  .user-shell-dashboard .hy-dashboard-header-crumb > :not(strong) {
+  .user-shell-console .hy-tools:has(.hy-funds > span:nth-of-type(2), > a) .hy-account > div:nth-child(2),
+  .user-shell-console .hy-header-crumb > :not(strong) {
     display: none;
   }
 }
 @media (min-width: 640px) and (max-width: 767px), (min-width: 1024px) and (max-width: 1119px) {
   /* Keep each link's accessible name when only its icon fits beside the balances. */
-  .user-shell-dashboard .hy-tools > a > span {
+  .user-shell-console .hy-tools > a > span {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -1236,66 +1234,66 @@ html .user-shell-dashboard .hy-tools :is(.hy-bell > button, .hy-language > butto
   }
 }
 @media (max-width: 1023px) {
-  .user-shell-dashboard {
+  .user-shell-console {
     --side: 0px;
   }
-  .user-shell-dashboard .hy-tools {
+  .user-shell-console .hy-tools {
     gap: 6px;
   }
-  .user-shell-dashboard .user-shell-header > div {
+  .user-shell-console .user-shell-header > div {
     padding-left: 10px;
   }
-  .user-shell-dashboard .hy-heading h1 {
+  .user-shell-console .hy-heading h1 {
     font-size: 29px;
   }
 }
 @media (min-width: 721px) {
-  .user-shell-dashboard .hy-period .date-picker-dropdown {
+  .user-shell-console .hy-period .date-picker-dropdown {
     left: auto;
     right: 0;
   }
 }
 @media (max-width: 720px) {
-  .user-shell-dashboard {
+  .user-shell-console {
     --space: 14px;
     --gap: 10px;
   }
-  .user-shell-dashboard .user-shell-header > div {
+  .user-shell-console .user-shell-header > div {
     height: 60px;
   }
-  .user-shell-dashboard .hy-sky {
+  .user-shell-console .hy-sky {
     background-size: cover;
     background-position: 65% top;
     height: 340px;
     mask-image: linear-gradient(#000 55%, transparent);
   }
-  html.dark .user-shell-dashboard .hy-sky::after {
+  html.dark .user-shell-console .hy-sky::after {
     content: '';
     position: absolute;
     inset: 0;
     background: linear-gradient(180deg, transparent 16%, #100e1399 33%, #100e1399 46%, transparent 62%);
   }
-  html:not(.dark) .user-shell-dashboard .hy-sky::before {
+  html:not(.dark) .user-shell-console .hy-sky::before {
     content: '';
     position: absolute;
     inset: 0;
     background: linear-gradient(180deg, transparent 22%, #eef2f8a6 43%, transparent 61%);
   }
-  .user-shell-dashboard .hy-sky > svg {
+  .user-shell-console .hy-sky > svg {
     height: 340px;
   }
-  html .user-shell-dashboard .hy-heading {
+  html .user-shell-console .hy-heading {
     height: 135px;
     gap: 9px;
   }
-  .user-shell-dashboard .hy-heading h1 {
+  .user-shell-console .hy-heading h1 {
     font-size: 25px;
   }
   .hy-heading p {
     font-size: 12px;
     gap: 5px;
   }
-  html:not(.dark) .user-shell-dashboard .hy-heading p {
+  html:not(.dark) .user-shell-console .hy-heading p {
     color: #253d59;
     text-shadow: 0 1px 4px #fff;
   }
@@ -1386,8 +1384,8 @@ html .user-shell-dashboard .hy-tools :is(.hy-bell > button, .hy-language > butto
     gap: 6px;
     max-width: 100%;
   }
-  html .user-shell-dashboard .hy-period .date-picker-trigger,
-  html .user-shell-dashboard .hy-period .select-trigger,
+  html .user-shell-console .hy-period .date-picker-trigger,
+  html .user-shell-console .hy-period .select-trigger,
   .hy-period .hy-refresh {
     height: 44px;
     padding-inline: 9px;
@@ -1396,7 +1394,7 @@ html .user-shell-dashboard .hy-tools :is(.hy-bell > button, .hy-language > butto
   .hy-period > div:first-child {
     min-width: 0;
   }
-  html .user-shell-dashboard .hy-period .date-picker-trigger {
+  html .user-shell-console .hy-period .date-picker-trigger {
     max-width: 100%;
   }
   .hy-period .date-picker-value {
@@ -1404,7 +1402,7 @@ html .user-shell-dashboard .hy-tools :is(.hy-bell > button, .hy-language > butto
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .user-shell-dashboard .hy-period .date-picker-dropdown {
+  .user-shell-console .hy-period .date-picker-dropdown {
     width: min(320px, calc(100vw - 28px));
     min-width: 0;
     left: 0;
@@ -1474,31 +1472,31 @@ html .user-shell-dashboard .hy-tools :is(.hy-bell > button, .hy-language > butto
   .hy-linegraph .hy-tip {
     font-size: 11px;
   }
-  .user-shell-dashboard .hy-tools .hy-account {
+  .user-shell-console .hy-tools .hy-account {
     margin-left: 0;
   }
 }
 @media (max-width: 639px) {
-  html .user-shell-dashboard .hy-tools .hy-funds.group.relative {
+  html .user-shell-console .hy-tools .hy-funds.group.relative {
     display: none;
   }
-  html .user-shell-dashboard .hy-tools :is(.hy-bell > button, .hy-language > button),
-  .user-shell-dashboard .hy-tools > a {
+  html .user-shell-console .hy-tools :is(.hy-bell > button, .hy-language > button),
+  .user-shell-console .hy-tools > a {
     width: 44px;
     min-height: 44px;
     padding: 0;
   }
-  .user-shell-dashboard .hy-tools .hy-language > button > svg:first-child {
+  .user-shell-console .hy-tools .hy-language > button > svg:first-child {
     flex: none;
   }
-  .user-shell-dashboard .hy-tools .hy-language > button > svg:last-child {
+  .user-shell-console .hy-tools .hy-language > button > svg:last-child {
     display: none;
   }
-  .user-shell-dashboard .hy-tools > a.hidden {
+  .user-shell-console .hy-tools > a.hidden {
     display: none;
   }
-  .user-shell-dashboard .user-shell-header .btn-icon,
-  .user-shell-dashboard .hy-tools .hy-account {
+  .user-shell-console .user-shell-header .btn-icon,
+  .user-shell-console .hy-tools .hy-account {
     min-width: 44px;
     min-height: 44px;
   }

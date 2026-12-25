@@ -25,7 +25,7 @@
           {{ siteName }}
         </router-link>
         <!-- Version Badge -->
-        <VersionBadge v-if="!dashboard" :version="siteVersion" />
+        <VersionBadge v-if="!consoleTheme" :version="siteVersion" />
       </div>
     </div>
 
@@ -129,22 +129,24 @@
       <!-- Regular User View -->
       <template v-else-if="!appStore.backendModeEnabled">
         <div class="sidebar-section">
-          <template v-for="(item,i) in userNavItems" :key="item.path">
-          <small v-if="dashboard && !sidebarCollapsed && i===0">{{ t('dashboard.console.workspace') }}</small>
-          <small v-if="dashboard && !sidebarCollapsed && i===accountStart">{{ t('nav.myAccount') }}</small>
-          <router-link :style="dashboard ? {'--ic': 'var(--'+['accent','secondary','extra','aux'][i%4]+')'} : undefined"
-            :to="item.path"
-            class="sidebar-link mb-1"
-            :class="{ 'sidebar-link-active': isActive(item.path), 'sidebar-link-collapsed': sidebarCollapsed }"
-            :title="sidebarCollapsed ? item.label : undefined"
-            :data-tour="item.path === '/keys' ? 'sidebar-my-keys' : undefined"
-            @click="handleMenuItemClick(item.path)"
-          >
-            <span v-if="item.iconSvg" class="h-5 w-5 flex-shrink-0 sidebar-svg-icon" v-html="sanitizeSvg(item.iconSvg)"></span>
-            <HyIcon v-else-if="dashboard && dashboardIcons[item.path]" :name="dashboardIcons[item.path]!" :size="21" duo />
-            <component v-else :is="item.icon"  class="h-5 w-5 flex-shrink-0" />
-            <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">{{ item.label }}</span>
-          </router-link>
+          <template v-for="(item, i) in userNavItems" :key="item.path">
+            <small v-if="consoleTheme && !sidebarCollapsed && i === 0">{{ t('dashboard.console.workspace') }}</small>
+            <small v-if="consoleTheme && !sidebarCollapsed && i === accountStart">{{ t('nav.myAccount') }}</small>
+            <router-link
+              :style="consoleTheme ? { '--ic': iconColors[i % iconColors.length] } : undefined"
+              :to="item.path"
+              class="sidebar-link mb-1"
+              :class="{ 'sidebar-link-active': isActive(item.path), 'sidebar-link-collapsed': sidebarCollapsed }"
+              :title="sidebarCollapsed ? item.label : undefined"
+              :aria-label="sidebarCollapsed ? item.label : undefined"
+              :data-tour="item.path === '/keys' ? 'sidebar-my-keys' : undefined"
+              @click="handleMenuItemClick(item.path)"
+            >
+              <span v-if="item.iconSvg" class="h-5 w-5 flex-shrink-0 sidebar-svg-icon" v-html="sanitizeSvg(item.iconSvg)"></span>
+              <HyIcon v-else-if="consoleTheme && consoleIcons[item.path]" :name="consoleIcons[item.path]!" :size="21" duo />
+              <component v-else :is="item.icon"  class="h-5 w-5 flex-shrink-0" />
+              <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">{{ item.label }}</span>
+            </router-link>
           </template>
         </div>
       </template>
@@ -159,7 +161,7 @@
         :class="{ 'sidebar-link-collapsed': sidebarCollapsed }"
         :title="sidebarCollapsed ? (isDark ? t('nav.lightMode') : t('nav.darkMode')) : undefined"
       >
-        <HyIcon v-if="dashboard" :name="isDark ? 'sun' : 'moon'" :size="21" duo />
+        <HyIcon v-if="consoleTheme" :name="isDark ? 'sun' : 'moon'" :size="21" duo />
         <SunIcon v-else-if="isDark" class="h-5 w-5 flex-shrink-0 text-amber-500" />
         <MoonIcon v-else class="h-5 w-5 flex-shrink-0" />
         <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">{{
@@ -174,10 +176,10 @@
         :class="{ 'sidebar-link-collapsed': sidebarCollapsed }"
         :title="sidebarCollapsed ? t('nav.expand') : t('nav.collapse')"
       >
-        <HyIcon v-if="dashboard" name="fold" :size="21" duo :class="{'rotate-180':sidebarCollapsed}" />
+        <HyIcon v-if="consoleTheme" name="fold" :size="21" duo :class="{'rotate-180':sidebarCollapsed}" />
         <ChevronDoubleLeftIcon v-else-if="!sidebarCollapsed" class="h-5 w-5 flex-shrink-0" />
         <ChevronDoubleRightIcon v-else class="h-5 w-5 flex-shrink-0" />
-        <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">{{ t(dashboard ? 'dashboard.console.collapse' : 'nav.collapse') }}</span>
+        <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">{{ t(consoleTheme ? 'dashboard.console.collapse' : 'nav.collapse') }}</span>
       </button>
     </div>
   </aside>
@@ -187,6 +189,7 @@
     <div
       v-if="mobileOpen"
       class="fixed inset-0 z-30 bg-black/50 lg:hidden"
+      :class="{ 'hy-drawer-overlay': consoleTheme }"
       @click="closeMobile"
     ></div>
   </transition>
@@ -194,6 +197,7 @@
 
 <script setup lang="ts">
 import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useResizeObserver } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAdminSettingsStore, useAppStore, useAuthStore, useOnboardingStore } from '@/stores'
@@ -255,10 +259,12 @@ const { canUseBatchImage, refreshBatchImageAccess } = useBatchImageAccess()
 
 const sidebarCollapsed = computed(() => appStore.sidebarCollapsed)
 const mobileOpen = computed(() => appStore.mobileOpen)
-const dashboard = computed(() => route.name === 'Dashboard' && !authStore.isAdmin)
-const dashboardIcons: Partial<Record<string, keyof typeof paths>> = {
+const props = defineProps<{ consoleTheme?: boolean }>()
+const iconColors = ['var(--accent)', 'var(--secondary)', 'var(--extra)', 'var(--aux)']
+const consoleIcons: Partial<Record<string, keyof typeof paths>> = {
   '/dashboard':'home', '/keys':'key', '/usage':'chart', '/monitor':'signal', '/redeem':'gift',
-  '/profile':'user','/purchase':'wallet','/orders':'dollar','/available-channels':'stack'
+  '/profile':'user', '/purchase':'wallet', '/orders':'dollar', '/available-channels':'stack',
+  '/subscriptions':'card', '/affiliate':'people', '/batch-image':'image', '/settings/mcp':'connect'
 }
 const isAdmin = computed(() => authStore.isAdmin)
 const sidebarNavRef = ref<HTMLElement | null>(null)
@@ -989,15 +995,28 @@ onMounted(() => {
   if (isAdmin.value) {
     adminSettingsStore.fetch()
   }
-  // Restore sidebar scroll position after route change re-mounts the component
-  if (appStore.sidebarScrollTop > 0 && sidebarNavRef.value) {
-    void nextTick(() => {
-      if (sidebarNavRef.value) {
-        sidebarNavRef.value.scrollTop = appStore.sidebarScrollTop
-      }
-    })
-  }
+  void nextTick(() => {
+    if (sidebarNavRef.value && appStore.sidebarScrollTop > 0) {
+      sidebarNavRef.value.scrollTop = appStore.sidebarScrollTop
+    }
+    revealActiveLink()
+  })
 })
+
+// Only scroll the navigation pane. Scrolling the whole page would move the content on route changes.
+function revealActiveLink() {
+  const nav = sidebarNavRef.value
+  if (!props.consoleTheme || !nav) return
+  const active = nav.querySelector('.sidebar-link-active')
+  if (!active) return
+  const box = nav.getBoundingClientRect()
+  const link = active.getBoundingClientRect()
+  if (link.top < box.top) nav.scrollTop += link.top - box.top
+  else if (link.bottom > box.bottom) nav.scrollTop += link.bottom - box.bottom
+}
+
+useResizeObserver(sidebarNavRef, revealActiveLink)
+watch([() => route.path, userNavItems, mobileOpen, sidebarCollapsed], revealActiveLink, { flush: 'post' })
 
 onBeforeUnmount(() => {
   if (sidebarNavRef.value) {

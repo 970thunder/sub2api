@@ -11,10 +11,10 @@
           <Icon name="menu" size="md" />
         </button>
 
-        <div v-if="route.name === 'Dashboard'" class="hidden items-center gap-3 lg:flex hy-dashboard-header-crumb">
+        <div v-if="consoleTheme" class="hidden items-center gap-3 lg:flex hy-header-crumb">
           <span>{{ t('dashboard.console.workspace') }}</span>
           <HyIcon name="chev" :size="14" />
-          <strong>{{ t('dashboard.title') }}</strong>
+          <strong :title="pageTitle">{{ pageTitle }}</strong>
         </div>
 
         <div v-else class="hidden lg:block">
@@ -31,7 +31,7 @@
       <div class="hy-tools flex min-w-0 items-center gap-1 sm:gap-3">
         <!-- Announcement Bell -->
         <AnnouncementBell v-if="user" class="hy-bell">
-          <template v-if="dashboard" #icon><HyIcon name="bell" :size="19" /></template>
+          <template v-if="consoleTheme" #icon><HyIcon name="bell" :size="19" /></template>
         </AnnouncementBell>
 
         <!-- Docs Link -->
@@ -60,8 +60,8 @@
 
         <!-- Language Switcher -->
         <LocaleSwitcher class="hy-language">
-          <template v-if="dashboard" #icon><HyIcon name="globe" :size="16" /></template>
-          <template v-if="dashboard" #chevron="{ open }">
+          <template v-if="consoleTheme" #icon><HyIcon name="globe" :size="16" /></template>
+          <template v-if="consoleTheme" #chevron="{ open }">
             <HyIcon name="down" :size="13" class="transition-transform" :class="{ 'rotate-180': open }" />
           </template>
         </LocaleSwitcher>
@@ -74,7 +74,7 @@
           v-if="user && !concealed"
           class="hy-funds group relative hidden items-center gap-2 rounded-xl bg-primary-50 px-3 py-1.5 dark:bg-primary-900/20 sm:flex"
         >
-          <HyIcon v-if="dashboard" name="wallet" :size="17" />
+          <HyIcon v-if="consoleTheme" name="wallet" :size="17" />
           <svg v-else
             class="h-4 w-4 text-primary-600 dark:text-primary-400"
             fill="none"
@@ -131,7 +131,7 @@
                 :alt="displayName"
                 class="h-full w-full object-cover"
               >
-              <span v-else>{{ dashboard ? Array.from(userInitials)[0] : userInitials }}</span>
+              <span v-else>{{ consoleTheme ? Array.from(userInitials)[0] : userInitials }}</span>
             </div>
             <div class="hidden text-left md:block">
               <div class="text-sm font-medium text-gray-900 dark:text-white">
@@ -141,7 +141,7 @@
                 {{ t('admin.users.roles.' + user.role) }}
               </div>
             </div>
-            <HyIcon v-if="dashboard" name="down" :size="15" class="hidden md:block" />
+            <HyIcon v-if="consoleTheme" name="down" :size="15" class="hidden md:block" />
             <Icon v-else name="chevronDown" size="sm" class="hidden text-gray-400 md:block" />
           </button>
 
@@ -264,6 +264,10 @@
       </div>
     </div>
   </header>
+  <div v-if="showPageHeading" class="hy-page-heading">
+    <h1>{{ pageTitle }}</h1>
+    <p v-if="pageDescription">{{ pageDescription }}</p>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -287,7 +291,7 @@ import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
 
 const router = useRouter()
 const route = useRoute()
-const dashboard = computed(() => route.name === 'Dashboard')
+defineProps<{ consoleTheme?: boolean; showPageHeading?: boolean }>()
 const { t } = useI18n()
 const appStore = useAppStore()
 const authStore = useAuthStore()
