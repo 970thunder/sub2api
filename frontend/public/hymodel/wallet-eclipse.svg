@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 284" fill="none">
+ <defs>
+  <linearGradient id="fade" x1="52" y1="202" x2="301" y2="206" gradientUnits="userSpaceOnUse"><stop stop-color="#F04B20" stop-opacity="0"/><stop offset=".43" stop-color="#F04B20" stop-opacity=".08"/><stop offset="1" stop-color="#351D2A" stop-opacity=".3"/></linearGradient>
+  <radialGradient id="haze" cx="0" cy="0" r="1" gradientTransform="matrix(-107 123 -118 -103 275 184)" gradientUnits="userSpaceOnUse"><stop stop-color="#FFB65E" stop-opacity=".4"/><stop offset=".48" stop-color="#F35C27" stop-opacity=".16"/><stop offset="1" stop-color="#F35C27" stop-opacity="0"/></radialGradient>
+  <radialGradient id="world" cx="0" cy="0" r="1" gradientTransform="matrix(-96 108 -120 -106 272 185)" gradientUnits="userSpaceOnUse"><stop stop-color="#633229"/><stop offset=".54" stop-color="#3A2630"/><stop offset="1" stop-color="#1B202B"/></radialGradient>
+  <linearGradient id="rim" x1="177" y1="165" x2="283" y2="238" gradientUnits="userSpaceOnUse"><stop stop-color="#FFE09B"/><stop offset=".22" stop-color="#FF9B49"/><stop offset=".6" stop-color="#E85324" stop-opacity=".32"/><stop offset="1" stop-color="#E85324" stop-opacity="0"/></linearGradient>
+  <linearGradient id="ridge" x1="120" y1="220" x2="326" y2="276" gradientUnits="userSpaceOnUse"><stop stop-color="#F8914D" stop-opacity=".28"/><stop offset=".5" stop-color="#D74825" stop-opacity=".54"/><stop offset="1" stop-color="#442431" stop-opacity=".82"/></linearGradient>
+  <radialGradient id="sun"><stop stop-color="#FFF4C8"/><stop offset=".4" stop-color="#FFD178"/><stop offset="1" stop-color="#FF823C"/></radialGradient>
+  <filter id="soft" x="114" y="103" width="251" height="237" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="17"/></filter>
+  <filter id="grain" x="160" y="119" width="194" height="194" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feTurbulence type="fractalNoise" baseFrequency=".032 .055" numOctaves="3" seed="8"/><feColorMatrix values=".45 0 0 0 .3 .42 0 0 0 .16 .34 0 0 0 .08 0 0 0 .16 0"/></filter>
+  <clipPath id="disc"><circle cx="277" cy="230" r="91"/></clipPath>
+ </defs>
+ <path d="M67 284c28-24 50-43 77-48 32-6 49 5 76 1 30-4 54-31 110-28v75H67Z" fill="url(#fade)"/>
+ <ellipse cx="267" cy="224" rx="102" ry="93" fill="#FF7B34" opacity=".3" filter="url(#soft)"/>
+ <circle cx="277" cy="230" r="91" fill="url(#world)"/>
+ <g clip-path="url(#disc)" opacity=".48">
+  <path d="M170 205c33-19 44 7 78-6 29-12 42-36 70-27 14 5 25 18 36 29" stroke="#C47549" stroke-opacity=".45" stroke-width=".8"/>
+  <path d="M163 228c35-23 50 6 82-9 29-14 51-30 82-18 16 6 26 18 37 31" stroke="#F19A5D" stroke-opacity=".48" stroke-width=".7"/>
+  <path d="M171 252c32-20 48-2 73-11 29-11 53-29 83-17 18 7 30 22 40 35" stroke="#8A5446" stroke-opacity=".7" stroke-width=".8"/>
+  <path d="M189 279c31-19 48-8 70-15 31-10 46-19 70-8 13 6 23 15 31 26" stroke="#C37950" stroke-opacity=".38" stroke-width=".7"/>
+  <path d="M185 183c35 7 37 21 60 19 26-1 44-20 64-15" stroke="#E3A06A" stroke-opacity=".28" stroke-width=".6"/>
+  <circle cx="277" cy="230" r="90" filter="url(#grain)"/>
+ </g>
+ <path d="M212 148a91 91 0 0 0-26 28" stroke="url(#rim)" stroke-width="4" stroke-linecap="round"/>
+ <path d="M198 160a110 34-13 0 1 119-16" stroke="#FFD39A" stroke-opacity=".76" stroke-width=".9"/>
+ <path d="M177 177a124 42-13 0 1 143-27" stroke="#FFB16C" stroke-opacity=".42" stroke-width=".7" stroke-dasharray="2 4"/>
+ <circle cx="231" cy="158" r="22" fill="#FF9B4A" opacity=".3" filter="url(#soft)"/>
+ <circle cx="231" cy="158" r="8.5" fill="url(#sun)"/><circle cx="231" cy="158" r="3" fill="#FFF8DA"/>
+ <path d="M118 243c22-17 39-26 57-22 19 4 28 16 47 17 24 1 37-16 60-13 16 2 29 12 48 11v48H118v-41Z" fill="url(#ridge)"/>
+ <path d="M138 238c17-11 26-12 39-8m30 10c13 4 22 3 32-2m31-6c15-5 26 0 38 5" stroke="#FFC17B" stroke-opacity=".6" stroke-width=".8" stroke-linecap="round"/>
+ <path d="M181 209c5-3 9-4 14-3m103-47 1.4 4.6 4.6 1.4-4.6 1.4-1.4 4.6-1.4-4.6-4.6-1.4 4.6-1.4 1.4-4.6Z" fill="#FFE4AE" fill-opacity=".72"/>
+ <circle cx="170" cy="192" r="1.15" fill="#FFD499"/><circle cx="318" cy="184" r="1" fill="#FFD499"/><circle cx="207" cy="190" r=".8" fill="#FFF1D1"/>
+ <path d="M75 266c44-18 74-17 105-4" stroke="#F2A36A" stroke-opacity=".28" stroke-width=".65"/>
+</svg>

@@ -37,11 +37,13 @@
         <Icon name="x" size="sm" />
       </span>
       <span class="select-icon">
-        <Icon
-          name="chevronDown"
-          size="md"
-          :class="['transition-transform duration-200', isOpen && 'rotate-180']"
-        />
+        <slot name="chevron" :open="isOpen">
+          <Icon
+            name="chevronDown"
+            size="md"
+            :class="['transition-transform duration-200', isOpen && 'rotate-180']"
+          />
+        </slot>
       </span>
     </button>
 

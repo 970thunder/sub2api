@@ -1,0 +1,1505 @@
+/* DBACA mountain dawn and ABACA eclipse share one layout. */
+.user-shell-dashboard {
+  font:
+    14px 'Segoe UI',
+    'Microsoft YaHei',
+    sans-serif;
+  color: var(--fg);
+  --hy-shell-bg: var(--bg);
+  --side: var(--hy-sidebar-width);
+  --space: 34px;
+  --r: 21px;
+  --gap: 18px;
+  --orange: #ff4a21;
+  --bg: #eef2f8;
+  --fg: #162945;
+  --sub: #455e7c;
+  --mut: #586d85;
+  --edge: #30518419;
+  --surface: linear-gradient(115deg, #fffffffa, #fafcfffc);
+  --nav: #f5f9ff;
+  --weak: #41669d0d;
+  --highlight: #4266ad15;
+  --glow: #42669d0d;
+  --glass: #ffffffda;
+  --shadow: 0 9px 26px #2336560b;
+  --accent: #2f62a8;
+  --secondary: #f78048;
+  --aux: #9a8aea;
+  --extra: #57aabb;
+  --chart: #396fc4;
+}
+html.dark .user-shell-dashboard {
+  --accent: #ff6b38;
+  --secondary: #ffbf71;
+  --aux: #ac98ff;
+  --extra: #77bfef;
+  --chart: var(--accent);
+  --bg: #101014;
+  --fg: #faf8f5;
+  --sub: #b4b1b4;
+  --mut: #a5a2a7;
+  --edge: #ffffff16;
+  --surface: linear-gradient(115deg, #222226fa, #1a1a1efc);
+  --nav: #17171b;
+  --weak: #ffffff0a;
+  --highlight: #ff653921;
+  --glow: #ff632c19;
+  --glass: #242327c7;
+  --shadow: 0 9px 23px #0002;
+}
+.user-shell-dashboard::before,
+.user-shell-dashboard > .user-shell-grid,
+.user-shell-dashboard > .user-shell-aura,
+.user-shell-dashboard > .bg-mesh-gradient {
+  display: none;
+}
+.user-shell-dashboard .user-shell-main {
+  padding: 0 var(--space) 20px;
+}
+.user-dashboard {
+  display: flex;
+  flex-direction: column;
+}
+.user-platform-card {
+  order: 5;
+  margin-top: 34px;
+  background: var(--surface);
+  border-radius: var(--r);
+  border-color: var(--edge);
+}
+.hy-sky {
+  position: absolute;
+  inset: 0 0 0 var(--side);
+  z-index: -2;
+  background: url('/hymodel/dashboard-morning.webp') 50% 0/100% 486px no-repeat;
+  overflow: hidden;
+  pointer-events: none;
+}
+.hy-sky > svg {
+  position: absolute;
+  width: 100%;
+  height: 486px;
+  top: 0;
+  left: 0;
+}
+html.dark .hy-sky {
+  background-image: url('/hymodel/dashboard-eclipse.webp');
+}
+html:not(.dark) .hy-sky:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, #eef2f8f5 0%, #eef2f8c9 28%, transparent 68%),
+    linear-gradient(0deg, #eef2f8 0%, #eef2f8c4 8%, transparent 50%);
+}
+html.dark .user-shell-dashboard .hy-day,
+html:not(.dark) .user-shell-dashboard .hy-night {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .user-shell-dashboard .user-shell-content {
+    margin-left: var(--side);
+  }
+}
+.user-dashboard :is(.hy-heading, .hy-cap, .hy-pills, .hy-quick) button,
+.hy-refresh,
+.hy-cta,
+.hy-all {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition:
+    transform 0.2s,
+    filter 0.2s;
+}
+.user-shell-dashboard :is(a, button, select):focus-visible {
+  outline: 3px solid #ff851d;
+  outline-offset: 3px;
+}
+.user-dashboard svg {
+  flex: none;
+}
+.hy-heading h1,
+.hy-bar h2,
+.hy-center b,
+.hy-legend b {
+  font-weight: 700;
+}
+.hy-panel h3 {
+  font-size: 17px;
+  letter-spacing: -0.4px;
+  font-weight: 650;
+}
+.hy-heading,
+.hy-cap,
+.hy-top,
+.hy-pills,
+.hy-bar,
+.hy-period,
+.hy-legend li,
+.hy-piebody,
+.hy-quick {
+  display: flex;
+  align-items: center;
+}
+.hy-top,
+.hy-bar,
+.hy-legend li,
+.hy-quick {
+  justify-content: space-between;
+}
+.hy-heading {
+  height: 186px;
+  align-items: flex-start;
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+}
+.hy-heading h1 {
+  font-size: 36px;
+  letter-spacing: -1px;
+  line-height: 1.35;
+}
+.hy-heading p {
+  color: var(--sub);
+  gap: 10px;
+  font-size: 14px;
+}
+.hy-heading i {
+  height: 13px;
+  width: 1px;
+  background: currentColor;
+  opacity: 0.4;
+  margin: 0 3px;
+}
+.hy-heading button {
+  color: var(--accent);
+  margin-left: 2px;
+}
+.hy-dashboard {
+  display: grid;
+  gap: var(--gap);
+}
+.hy-panel,
+.hy-stat,
+.hy-meterbox {
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  box-shadow: var(--shadow);
+  border-radius: var(--r);
+  position: relative;
+  overflow: hidden;
+}
+.hy-stat,
+.hy-meter {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 10px;
+  position: relative;
+  padding: 0 23px;
+}
+.hy-stat {
+  backdrop-filter: blur(20px);
+  transition:
+    transform 0.25s,
+    box-shadow 0.25s;
+}
+html.dark .hy-stat {
+  background: linear-gradient(115deg, #232326fa, #272222e3);
+}
+html:not(.dark) .hy-stat {
+  background: var(--glass);
+}
+.hy-stat:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 16px 26px var(--glow);
+}
+.hy-cap {
+  font-size: 14px;
+  color: var(--sub);
+  gap: 9px;
+  font-weight: 540;
+  white-space: nowrap;
+}
+.hy-cap svg {
+  color: var(--t, var(--accent));
+}
+.hy-num {
+  font-size: 34px;
+  font-weight: 650;
+  line-height: 1.13;
+  letter-spacing: -1.25px;
+  font-variant-numeric: tabular-nums;
+}
+.hy-stat small,
+.hy-meter small {
+  color: var(--mut);
+  font-size: 13px;
+  line-height: 21px;
+  white-space: nowrap;
+}
+.hy-stat small b {
+  color: var(--accent);
+  font-weight: 600;
+}
+.hy-art {
+  right: 11px;
+  top: 22px;
+  position: absolute;
+  transition: transform 0.3s;
+  pointer-events: none;
+}
+.hy-stat:hover .hy-art {
+  transform: translateY(-6px) rotate(6deg);
+}
+.hy-stat .hy-art svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.hy-dashboard .hy-wallet {
+  color: #fff;
+  isolation: isolate;
+  border-color: #ffffff26;
+}
+.hy-wallet .hy-cap,
+.hy-wallet .hy-cap svg,
+.hy-wallet small {
+  color: #fff;
+}
+.hy-wallet .hy-cta {
+  color: #241e1d;
+  background: #fffdf4;
+  font-size: 13px;
+  font-weight: 650;
+  position: absolute;
+  border-radius: 24px;
+  gap: 4px;
+}
+.hy-meterbox {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.hy-meter {
+  gap: 5px;
+}
+.hy-meter + .hy-meter:before {
+  content: '';
+  position: absolute;
+  left: 0;
+  height: 61%;
+  width: 1px;
+  background: var(--edge);
+}
+.hy-meter .hy-num {
+  font-size: 25px;
+  letter-spacing: -0.65px;
+}
+.hy-meter em {
+  font-weight: 450;
+  font-size: 14px;
+  letter-spacing: 0;
+  font-style: normal;
+}
+.hy-mini {
+  position: absolute;
+  right: 7%;
+}
+.hy-dashboard {
+  grid-template-columns: 1.1fr repeat(3, 1fr);
+  grid-template-rows: 142px 126px;
+}
+.hy-wallet {
+  container-type: inline-size;
+  grid-row: 1/3;
+  padding: 27px;
+  justify-content: flex-start;
+  gap: 20px;
+  border-radius: 26px;
+}
+.hy-wallet .hy-num {
+  font-size: 43px;
+}
+.hy-wallet .hy-cta {
+  left: 24px;
+  right: auto;
+  bottom: 25px;
+  padding: 11px 19px;
+}
+.hy-meterbox {
+  grid-column: 2/5;
+}
+.hy-meter {
+  padding: 0 16px;
+}
+.hy-mini {
+  height: 34px;
+  top: 34%;
+  width: 26%;
+}
+.hy-bar {
+  height: 72px;
+}
+.hy-bar h2 {
+  font-size: 20px;
+  letter-spacing: -0.5px;
+}
+.hy-period {
+  gap: 9px;
+}
+.hy-period .hy-refresh,
+.hy-pills button {
+  background: var(--surface);
+  font-size: 13px;
+  color: var(--sub);
+}
+.hy-charts,
+.hy-bottomline {
+  display: grid;
+  grid-template-columns: 1.42fr 1fr;
+  gap: var(--gap);
+}
+.hy-charts {
+  height: 268px;
+}
+.hy-panel {
+  padding: 19px 23px;
+}
+.hy-top {
+  height: 30px;
+  gap: 12px;
+}
+.hy-top .hy-all {
+  font-size: 13px;
+  color: var(--mut);
+  gap: 5px;
+}
+.hy-pills {
+  background: var(--weak);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 1px;
+}
+.hy-pills button {
+  font-size: 12px;
+  height: 26px;
+  padding: 0 12px;
+  background: none;
+  border: none;
+  border-radius: 8px;
+}
+.hy-pills button.active {
+  background: var(--highlight);
+  color: var(--accent);
+  font-weight: 600;
+}
+.hy-linegraph {
+  width: 100%;
+  height: 194px;
+  overflow: visible;
+  margin-top: 5px;
+}
+.hy-linegraph text {
+  font:
+    12px 'Segoe UI',
+    sans-serif;
+  fill: var(--mut);
+}
+.hy-linegraph .hy-tip {
+  fill: var(--bg);
+  font-size: 12px;
+  font-weight: 650;
+}
+.hy-top > span {
+  font-size: 13px;
+  color: var(--mut);
+}
+.hy-piebody {
+  justify-content: space-evenly;
+  gap: 24px;
+}
+.hy-pie {
+  width: 44%;
+  max-width: 176px;
+  aspect-ratio: 1;
+  position: relative;
+}
+.hy-pie svg {
+  width: 100%;
+}
+.hy-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+}
+.hy-center b {
+  font-size: 25px;
+  letter-spacing: -0.8px;
+}
+.hy-center small {
+  color: var(--mut);
+  font-size: 12px;
+}
+.hy-legend {
+  flex: 1;
+  padding: 0;
+  max-width: 278px;
+}
+.hy-legend li {
+  gap: 7px;
+  font-size: 13px;
+  line-height: 38px;
+  white-space: nowrap;
+}
+.hy-legend i {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+.hy-legend b {
+  margin-left: auto;
+}
+.hy-legend span {
+  font-size: 12px;
+  color: var(--mut);
+  width: 43px;
+  text-align: right;
+}
+.hy-bottomline {
+  margin-top: var(--gap);
+  align-items: stretch;
+  height: 158px;
+}
+.hy-bottomline .hy-panel {
+  padding-top: 15px;
+}
+.hy-history {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 0.9fr 0.7fr;
+  align-items: center;
+  margin-top: 7px;
+  font-size: 13px;
+}
+.hy-history > div {
+  line-height: 30px;
+}
+.hy-history > div:nth-child(4n) {
+  text-align: right;
+}
+.hy-history > div:nth-child(-n + 4) {
+  color: var(--mut);
+  font-size: 12px;
+}
+.hy-quick {
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+}
+.user-dashboard .hy-quick button {
+  background: var(--weak);
+  padding: 11px;
+  flex: 1;
+  min-height: 77px;
+  flex-direction: column;
+  gap: 5px;
+  border-radius: 15px;
+  color: var(--sub);
+  font-size: 13px;
+}
+.user-dashboard .hy-quick button:hover {
+  background: var(--highlight);
+}
+.hy-quick svg {
+  color: var(--accent);
+}
+.hy-art {
+  width: 105px;
+  height: 105px;
+}
+html:not(.dark) .hy-heading {
+  height: 174px;
+}
+html:not(.dark) .hy-heading h1 {
+  letter-spacing: -1.15px;
+}
+html:not(.dark) .hy-heading p {
+  color: #516782;
+}
+html:not(.dark) .hy-dashboard .hy-wallet {
+  background: linear-gradient(128deg, #1c3b61 0%, #315c89 57%, #3e7098 100%);
+  box-shadow: 0 15px 32px #1f3d601c;
+}
+html:not(.dark) .hy-stat:not(.hy-wallet) {
+  border-color: #284e7720;
+  box-shadow: 0 10px 28px #2336560a;
+}
+html:not(.dark) .hy-meterbox {
+  border-color: #284e771a;
+}
+html:not(.dark) .hy-meter + .hy-meter:before {
+  background: #284e7718;
+}
+html:not(.dark) .hy-panel {
+  border-color: #284e771a;
+  box-shadow: 0 12px 30px #223b5a0b;
+}
+html:not(.dark) .hy-charts .hy-panel:nth-child(2) {
+  background: linear-gradient(150deg, #fff, #f8fbff);
+}
+html:not(.dark) .hy-linegraph text:not(.hy-tip) {
+  fill: #526a84;
+}
+html:not(.dark) .hy-legend span,
+html:not(.dark) .hy-top > span {
+  color: #62758b;
+}
+.hy-heading p {
+  display: flex;
+  align-items: center;
+}
+.hy-piebody {
+  height: 196px;
+}
+.hy-bottomline .hy-panel {
+  padding-bottom: 12px;
+}
+.hy-wallet-art {
+  display: none;
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  user-select: none;
+}
+.hy-wallet .hy-wallet-art {
+  display: block;
+  right: -2px;
+  bottom: -1px;
+  height: 100%;
+  object-fit: contain;
+  object-position: right bottom;
+  opacity: 0.96;
+  transition:
+    transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1),
+    filter 0.55s;
+}
+.hy-wallet:hover .hy-wallet-art {
+  transform: translate3d(4px, -3px, 0) scale(1.018);
+}
+html.dark .hy-wallet .hy-wallet-art {
+  width: 94%;
+  filter: saturate(1.08) contrast(1.04) drop-shadow(0 9px 18px #5f1d172d);
+}
+html:not(.dark) .hy-wallet .hy-wallet-art {
+  width: 96%;
+  opacity: 0.92;
+  filter: saturate(0.92) drop-shadow(0 10px 20px #163d5b18);
+}
+.hy-stat:not(.hy-wallet) {
+  border-radius: 24px;
+}
+html:not(.dark) .hy-cap svg {
+  color: var(--accent);
+}
+.user-shell-dashboard .hy-wallet .hy-cap svg {
+  color: white;
+}
+html:not(.dark) .hy-mini {
+  filter: saturate(110%) brightness(0.89);
+}
+html.dark .hy-wallet {
+  background: linear-gradient(125deg, #b7290d, #eb4018 61%, #ff7e34);
+}
+html.dark .hy-orb-key {
+  --orb-a: #ffb34e;
+  --orb-b: #f14516;
+  --orb-d: #aa2718;
+}
+html.dark .hy-orb-chart {
+  --orb-a: #ffc989;
+  --orb-b: #f77839;
+  --orb-d: #b73e0a;
+}
+html.dark .hy-orb-dollar {
+  --orb-a: #ffe68e;
+  --orb-b: #ff9826;
+  --orb-d: #cf4800;
+}
+.hy-orb-key {
+  --orb-a: #95eaff;
+  --orb-b: #6893e6;
+  --orb-d: #293c9d;
+}
+.hy-orb-chart {
+  --orb-a: #dac5ff;
+  --orb-b: #9884ff;
+  --orb-d: #5b50b4;
+}
+.hy-orb-dollar {
+  --orb-a: #ffdf84;
+  --orb-b: #ff7f49;
+  --orb-d: #b13615;
+}
+
+.hy-stat,
+.hy-meter,
+.hy-panel,
+.hy-legend,
+.hy-legend li {
+  min-width: 0;
+}
+.hy-stat .hy-num,
+.hy-stat small,
+.hy-meter small,
+.hy-meter .hy-num,
+.hy-heading h1 {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hy-stat:not(.hy-wallet) .hy-num {
+  max-width: calc(100% - 83px);
+}
+.hy-stat:not(.hy-wallet) small {
+  max-width: calc(100% - 65px);
+}
+.hy-stat .hy-num.hy-long {
+  font-size: 24px;
+}
+.hy-wallet .hy-num.hy-long {
+  font-size: 30px;
+}
+@container (max-width: 220px) {
+  .hy-dashboard .hy-wallet .hy-num {
+    font-size: min(32px, 19cqi);
+  }
+  .hy-wallet .hy-num.hy-long {
+    font-size: min(30px, 14cqi);
+  }
+  .hy-dashboard .hy-wallet small {
+    white-space: normal;
+  }
+  .hy-dashboard .hy-wallet .hy-cap {
+    font-size: 12px;
+    gap: 4px;
+  }
+}
+.hy-eye {
+  position: relative;
+  color: white;
+}
+.hy-eye:after,
+.hy-heading button:after {
+  content: '';
+  position: absolute;
+  inset: -14px;
+}
+.hy-heading button {
+  position: relative;
+}
+.hy-history {
+  max-height: 90px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.hy-history:has(> div:nth-child(13)) > div:nth-child(-n + 4) {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  z-index: 1;
+}
+.hy-empty {
+  display: grid;
+  place-items: center;
+  color: var(--mut);
+  height: 90px;
+  font-size: 13px;
+}
+.hy-retry {
+  padding: 25px;
+  background: var(--surface);
+  margin: 70px auto;
+  border-radius: 20px;
+}
+.hy-simple {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.hy-simple .hy-meterbox {
+  grid-column: 1/-1;
+}
+.hy-period {
+  position: relative;
+  z-index: 5;
+}
+html .user-shell-dashboard .hy-period .date-picker-trigger,
+html .user-shell-dashboard .hy-period .select-trigger,
+.hy-period .hy-refresh {
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  font: inherit;
+  font-size: 13px;
+  color: var(--sub);
+  gap: 7px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 12px;
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+html .user-shell-dashboard .hy-period .date-picker-trigger span,
+html .user-shell-dashboard .hy-period .select-trigger span {
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  width: auto;
+  min-width: 0;
+  line-height: normal;
+}
+html .user-shell-dashboard .hy-period .select-trigger {
+  min-width: 73px;
+}
+html .user-shell-dashboard .hy-period .date-picker-trigger svg,
+html .user-shell-dashboard .hy-period .select-trigger svg {
+  color: inherit;
+}
+html .user-shell-dashboard .hy-period .select-trigger svg,
+html .user-shell-dashboard .hy-period .date-picker-chevron svg {
+  width: 14px;
+  height: 14px;
+}
+.hy-panel .hy-legend {
+  overflow-y: auto;
+  max-height: 190px;
+  scrollbar-width: thin;
+}
+.hy-legend li i,
+.hy-legend li b,
+.hy-legend li span {
+  flex: none;
+}
+.hy-pie {
+  min-width: 0;
+  flex-shrink: 1;
+}
+.hy-pie .hy-center {
+  pointer-events: none;
+}
+.hy-graph {
+  position: relative;
+}
+.hy-linegraph .hy-anim {
+  pointer-events: none;
+}
+.hy-graph .hy-empty {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  pointer-events: none;
+}
+.hy-graph .hy-empty span {
+  background: var(--surface);
+  padding: 5px 12px;
+  border-radius: 9px;
+}
+.hy-graph text {
+  user-select: none;
+}
+.hy-chart-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  background: var(--glass);
+}
+.hy-charts .hy-panel {
+  isolation: isolate;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html.dark .hy-sky .orbit {
+    animation: hy-dash 48s linear infinite;
+  }
+  .hy-linegraph .hy-anim {
+    animation: hy-trace 1s ease-out;
+  }
+  .user-shell-dashboard :is(.hy-tools button, .hy-tools > a, .hy-account, .sidebar-link, .hy-period button) {
+    transition:
+      transform 0.2s,
+      filter 0.2s;
+  }
+  .user-shell-dashboard
+    :is(.hy-tools button, .hy-tools > a, .hy-cta, .hy-all, .sidebar-link, .user-dashboard button):hover {
+    filter: brightness(1.16);
+    transform: translateY(-2px);
+  }
+  .user-shell-dashboard
+    :is(.hy-tools button, .hy-tools > a, .hy-cta, .hy-all, .sidebar-link, .user-dashboard button):active {
+    transform: scale(0.96);
+  }
+}
+@keyframes hy-dash {
+  to {
+    stroke-dashoffset: -450;
+  }
+}
+@keyframes hy-trace {
+  from {
+    stroke-dasharray: 0 1800;
+  }
+  to {
+    stroke-dasharray: 1800 1800;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .user-shell-dashboard * {
+    transition: none !important;
+    animation: none !important;
+  }
+  .user-shell-dashboard :is(.hy-stat, .hy-stat .hy-art, .hy-wallet-art, .sidebar-link:hover) {
+    transform: none !important;
+  }
+}
+
+/* Navigation keeps its original permission-filtered items. */
+html .user-shell-dashboard .user-shell-sidebar {
+  width: var(--hy-sidebar-width);
+  background: var(--nav) !important;
+  border-color: var(--edge) !important;
+  box-shadow: none;
+  backdrop-filter: none;
+  padding: 0 17px 20px;
+}
+.user-shell-dashboard .sidebar-header {
+  height: 72px;
+  padding: 0 11px;
+  gap: 10px;
+  border: 0;
+  flex: none;
+}
+.user-shell-dashboard .sidebar-header .sidebar-logo {
+  width: 40px;
+  height: auto;
+  flex: 0 0 40px;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+html .user-shell-dashboard .sidebar-header .sidebar-brand-title {
+  font:
+    720 24px 'Segoe UI',
+    'Microsoft YaHei',
+    sans-serif;
+  letter-spacing: -1px;
+  color: var(--fg) !important;
+}
+.user-shell-dashboard .sidebar-nav {
+  padding: 0;
+}
+.user-shell-dashboard .sidebar-section,
+.user-shell-dashboard .user-shell-sidebar > .mt-auto {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.user-shell-dashboard .sidebar-section small {
+  font-size: 12px;
+  color: var(--mut);
+  margin: 25px 14px 8px;
+}
+.user-shell-dashboard .sidebar-section small:first-child {
+  margin-top: 31px;
+}
+.user-shell-dashboard .user-shell-sidebar > .mt-auto {
+  padding: 0;
+  border: none;
+}
+.user-shell-dashboard .user-shell-sidebar > .mt-auto:before {
+  content: '';
+  margin: 14px 6px;
+  border-top: 1px solid var(--edge);
+}
+html .user-shell-dashboard .user-shell-sidebar .sidebar-link {
+  font:
+    500 15px 'Segoe UI',
+    'Microsoft YaHei',
+    sans-serif;
+  margin: 0;
+  height: 48px;
+  gap: 14px;
+  border: 0;
+  padding: 0 15px;
+  justify-content: flex-start;
+  color: var(--sub) !important;
+}
+html .user-shell-dashboard .user-shell-sidebar .sidebar-link:hover {
+  background: var(--weak) !important;
+}
+html .user-shell-dashboard .user-shell-sidebar .sidebar-link-active {
+  color: var(--accent) !important;
+  background: var(--highlight) !important;
+  font-weight: 650;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent) !important;
+  box-shadow: inset 0 1px 10px var(--glow);
+}
+.user-shell-dashboard .sidebar-link-active:not(.sidebar-link-collapsed):after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+  margin-left: auto;
+  box-shadow: 0 0 14px currentColor;
+}
+.user-shell-dashboard .user-shell-sidebar .sidebar-link > svg {
+  flex: none;
+  color: var(--ic);
+  filter: drop-shadow(0 3px 6px var(--glow));
+}
+.user-shell-dashboard .sidebar-link-active > svg {
+  --ic: var(--accent);
+}
+.user-shell-dashboard .user-shell-sidebar > .mt-auto button:first-child {
+  --ic: var(--extra);
+}
+.user-shell-dashboard .user-shell-sidebar > .mt-auto button:last-child {
+  --ic: var(--aux);
+}
+html .user-shell-dashboard .user-shell-sidebar:has(.sidebar-header-collapsed) {
+  padding-inline: 9px;
+}
+.user-shell-dashboard .sidebar-header-collapsed {
+  padding: 0;
+  gap: 0;
+  justify-content: center;
+}
+html .user-shell-dashboard .user-shell-sidebar .sidebar-link-collapsed {
+  padding: 0;
+  gap: 0;
+  justify-content: center;
+}
+html .user-shell-dashboard .user-shell-header {
+  background: transparent !important;
+  position: relative;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.user-shell-dashboard .user-shell-header:after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--edge);
+}
+.user-shell-dashboard .user-shell-header > div {
+  padding: 0 var(--space);
+  height: 72px;
+}
+.hy-dashboard-header-crumb {
+  gap: 11px;
+  color: var(--sub);
+}
+.hy-dashboard-header-crumb strong {
+  font-weight: 600;
+  color: var(--fg);
+}
+.user-shell-dashboard .hy-tools {
+  gap: 11px;
+}
+html .user-shell-dashboard .hy-tools :is(.hy-bell > button, .hy-language > button, .hy-funds.group.relative),
+.user-shell-dashboard .hy-tools > a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--edge);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: normal;
+  color: var(--fg);
+  padding: 0 12px;
+  gap: 7px;
+  border-radius: 12px;
+  height: 36px;
+  background: var(--glass) !important;
+}
+.user-shell-dashboard .hy-tools .hy-bell > button {
+  width: 36px;
+}
+.user-shell-dashboard .hy-tools .hy-bell svg {
+  flex: none;
+}
+.user-shell-dashboard .hy-tools .hy-language svg {
+  flex: none;
+}
+.user-shell-dashboard .hy-tools .hy-bell button > span {
+  width: 6px;
+  height: 6px;
+  right: 8px;
+  top: 7px;
+}
+.user-shell-dashboard .hy-tools .hy-bell button > span > span {
+  width: 100%;
+  height: 100%;
+  background: #ff582f;
+}
+.user-shell-dashboard .hy-tools .hy-language > button > svg:last-child {
+  width: 13px;
+  height: 13px;
+  color: inherit;
+}
+.user-shell-dashboard .hy-tools .hy-funds > span:first-of-type {
+  font: inherit;
+  color: inherit;
+}
+.user-shell-dashboard .hy-tools .dropdown {
+  overflow-wrap: anywhere;
+}
+.user-shell-dashboard .hy-funds > span {
+  white-space: nowrap;
+}
+.user-shell-dashboard .hy-account {
+  gap: 10px;
+  margin-left: 6px;
+  padding: 0;
+  color: var(--fg);
+}
+.user-shell-dashboard .hy-tools .hy-account > div:first-child {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: 17px;
+  font-weight: 600;
+  background: linear-gradient(155deg, #ffab71, #f3491b 64%, #c62d08);
+  border: 2px solid #ffffff78;
+  box-shadow: none;
+}
+.user-shell-dashboard .hy-account > div:nth-child(2) > div:first-child {
+  font-weight: 600;
+  color: inherit;
+  line-height: normal;
+  max-width: 155px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.user-shell-dashboard .hy-account > div:nth-child(2) > div:last-child {
+  display: none;
+}
+.user-shell-dashboard .hy-account > svg {
+  color: inherit;
+  width: 15px;
+  height: 15px;
+}
+/* Narrower screens preserve reading order and resize the artwork. */
+@media (max-width: 1399px) {
+  .user-shell-dashboard {
+    --space: 24px;
+    --gap: 14px;
+  }
+  .hy-art {
+    width: 88px;
+    height: 88px;
+    right: 7px;
+    top: 29px;
+  }
+  .hy-stat:not(.hy-wallet) {
+    padding: 0 17px;
+  }
+  .hy-meter {
+    padding: 0 12px;
+  }
+  .hy-meter .hy-num {
+    font-size: 22px;
+  }
+  .hy-meter small {
+    font-size: 12px;
+  }
+  .hy-piebody {
+    gap: 14px;
+  }
+  .hy-legend span {
+    width: 34px;
+  }
+  .hy-panel {
+    padding-inline: 18px;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1239px), (min-width: 721px) and (max-width: 949px) {
+  .user-shell-dashboard {
+    --space: 18px;
+    --gap: 12px;
+  }
+  .hy-art {
+    width: 66px;
+    height: 66px;
+    top: 41px;
+    right: 3px;
+  }
+  .hy-stat:not(.hy-wallet) .hy-num {
+    font-size: 26px;
+    max-width: calc(100% - 45px);
+  }
+  .hy-stat:not(.hy-wallet) small {
+    max-width: 100%;
+  }
+  .hy-stat:not(.hy-wallet) {
+    padding: 0 12px;
+  }
+  .hy-wallet {
+    padding: 22px 16px;
+  }
+  .hy-wallet .hy-num {
+    font-size: 32px;
+  }
+  .hy-meter {
+    padding-inline: 9px;
+  }
+  .hy-meter .hy-num {
+    font-size: 18px;
+  }
+  .hy-meter small {
+    font-size: 11px;
+    white-space: normal;
+    line-height: 16px;
+  }
+  .hy-meter .hy-mini {
+    right: 4%;
+    width: 22%;
+  }
+  .hy-charts,
+  .hy-bottomline {
+    grid-template-columns: 1.13fr 1fr;
+  }
+  .hy-panel {
+    padding-inline: 14px;
+  }
+  .hy-cap {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .hy-piebody {
+    gap: 10px;
+  }
+  .hy-pie {
+    width: 39%;
+  }
+  .hy-center b {
+    font-size: 18px;
+  }
+  .hy-legend li {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .hy-pills button {
+    padding-inline: 7px;
+  }
+  .hy-quick {
+    gap: 6px;
+  }
+  .hy-quick button {
+    padding: 7px;
+  }
+  .hy-top {
+    gap: 4px;
+  }
+}
+@media (max-width: 949px), (min-width: 1024px) and (max-width: 1319px) {
+  .user-shell-dashboard .hy-tools:has(.hy-funds > span:nth-of-type(2), > a) .hy-account > div:nth-child(2),
+  .user-shell-dashboard .hy-dashboard-header-crumb > :not(strong) {
+    display: none;
+  }
+}
+@media (min-width: 640px) and (max-width: 767px), (min-width: 1024px) and (max-width: 1119px) {
+  /* Keep each link's accessible name when only its icon fits beside the balances. */
+  .user-shell-dashboard .hy-tools > a > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@media (max-width: 1023px) {
+  .user-shell-dashboard {
+    --side: 0px;
+  }
+  .user-shell-dashboard .hy-tools {
+    gap: 6px;
+  }
+  .user-shell-dashboard .user-shell-header > div {
+    padding-left: 10px;
+  }
+  .user-shell-dashboard .hy-heading h1 {
+    font-size: 29px;
+  }
+}
+@media (min-width: 721px) {
+  .user-shell-dashboard .hy-period .date-picker-dropdown {
+    left: auto;
+    right: 0;
+  }
+}
+@media (max-width: 720px) {
+  .user-shell-dashboard {
+    --space: 14px;
+    --gap: 10px;
+  }
+  .user-shell-dashboard .user-shell-header > div {
+    height: 60px;
+  }
+  .user-shell-dashboard .hy-sky {
+    background-size: cover;
+    background-position: 65% top;
+    height: 340px;
+    mask-image: linear-gradient(#000 55%, transparent);
+  }
+  html.dark .user-shell-dashboard .hy-sky::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 16%, #100e1399 33%, #100e1399 46%, transparent 62%);
+  }
+  html:not(.dark) .user-shell-dashboard .hy-sky::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 22%, #eef2f8a6 43%, transparent 61%);
+  }
+  .user-shell-dashboard .hy-sky > svg {
+    height: 340px;
+  }
+  html .user-shell-dashboard .hy-heading {
+    height: 135px;
+    gap: 9px;
+  }
+  .user-shell-dashboard .hy-heading h1 {
+    font-size: 25px;
+  }
+  .hy-heading p {
+    font-size: 12px;
+    gap: 5px;
+  }
+  html:not(.dark) .user-shell-dashboard .hy-heading p {
+    color: #253d59;
+    text-shadow: 0 1px 4px #fff;
+  }
+  .hy-dashboard {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: none;
+  }
+  .hy-wallet,
+  .hy-meterbox {
+    grid-column: 1/-1;
+    grid-row: auto;
+  }
+  .hy-wallet {
+    height: 185px;
+    padding: 18px 22px;
+    gap: 9px;
+  }
+  .hy-wallet .hy-num {
+    font-size: 34px;
+  }
+  .hy-wallet .hy-cta {
+    bottom: 11px;
+    left: 19px;
+    min-height: 44px;
+    padding: 10px 15px;
+  }
+  .hy-wallet .hy-wallet-art {
+    max-width: 246px;
+  }
+  .hy-stat:not(.hy-wallet) {
+    height: 152px;
+    padding: 69px 4px 8px;
+    align-items: center;
+    gap: 4px;
+    border-radius: 17px;
+  }
+  .hy-stat:not(.hy-wallet) .hy-cap {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .hy-stat:not(.hy-wallet) .hy-cap svg {
+    width: 14px;
+  }
+  .hy-stat:not(.hy-wallet) .hy-art {
+    top: 4px;
+    left: calc(50% - 33px);
+    width: 66px;
+    height: 66px;
+  }
+  .hy-stat:not(.hy-wallet) .hy-num,
+  .hy-stat:not(.hy-wallet) small {
+    max-width: 100%;
+    font-size: 11px;
+  }
+  .hy-stat:not(.hy-wallet) .hy-num {
+    font-size: 20px;
+  }
+  .hy-stat:not(.hy-wallet) .hy-num.hy-long {
+    font-size: 16px;
+  }
+  .hy-dashboard .hy-meterbox {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hy-meter {
+    height: 99px;
+  }
+  .hy-meter:nth-child(3):before {
+    display: none;
+  }
+  .hy-meter .hy-num {
+    font-size: 20px;
+  }
+  .hy-meter .hy-mini {
+    right: 6%;
+    width: 24%;
+  }
+  .hy-meter small {
+    font-size: 11px;
+  }
+  .hy-bar {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 9px;
+    padding: 18px 0 12px;
+  }
+  .hy-period {
+    flex: 1 0 100%;
+    gap: 6px;
+    max-width: 100%;
+  }
+  html .user-shell-dashboard .hy-period .date-picker-trigger,
+  html .user-shell-dashboard .hy-period .select-trigger,
+  .hy-period .hy-refresh {
+    height: 44px;
+    padding-inline: 9px;
+    gap: 4px;
+  }
+  .hy-period > div:first-child {
+    min-width: 0;
+  }
+  html .user-shell-dashboard .hy-period .date-picker-trigger {
+    max-width: 100%;
+  }
+  .hy-period .date-picker-value {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .user-shell-dashboard .hy-period .date-picker-dropdown {
+    width: min(320px, calc(100vw - 28px));
+    min-width: 0;
+    left: 0;
+    right: auto;
+  }
+  .hy-charts,
+  .hy-bottomline {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+  .hy-charts .hy-panel {
+    height: 264px;
+  }
+  .hy-panel {
+    padding-inline: 14px;
+  }
+  .hy-panel h3 {
+    font-size: 15px;
+  }
+  .hy-top {
+    gap: 6px;
+  }
+  .hy-pills button {
+    padding: 0 8px;
+    min-width: 44px;
+    height: 34px;
+    position: relative;
+  }
+  .hy-pills button::after {
+    content: '';
+    position: absolute;
+    inset: -5px 0;
+  }
+  .hy-piebody {
+    gap: 9px;
+  }
+  .hy-pie {
+    width: 39%;
+  }
+  .hy-center b {
+    font-size: 18px;
+  }
+  .hy-legend li {
+    gap: 4px;
+    font-size: 12px;
+  }
+  .hy-legend span {
+    width: 31px;
+  }
+  .hy-bottomline .hy-panel {
+    min-height: 155px;
+  }
+  .hy-quick {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .hy-quick button {
+    padding: 6px;
+    min-width: 66px;
+  }
+  .hy-history {
+    font-size: 11px;
+  }
+  .hy-linegraph text {
+    font-size: 10px;
+  }
+  .hy-linegraph .hy-tip {
+    font-size: 11px;
+  }
+  .user-shell-dashboard .hy-tools .hy-account {
+    margin-left: 0;
+  }
+}
+@media (max-width: 639px) {
+  html .user-shell-dashboard .hy-tools .hy-funds.group.relative {
+    display: none;
+  }
+  html .user-shell-dashboard .hy-tools :is(.hy-bell > button, .hy-language > button),
+  .user-shell-dashboard .hy-tools > a {
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+  .user-shell-dashboard .hy-tools .hy-language > button > svg:first-child {
+    flex: none;
+  }
+  .user-shell-dashboard .hy-tools .hy-language > button > svg:last-child {
+    display: none;
+  }
+  .user-shell-dashboard .hy-tools > a.hidden {
+    display: none;
+  }
+  .user-shell-dashboard .user-shell-header .btn-icon,
+  .user-shell-dashboard .hy-tools .hy-account {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

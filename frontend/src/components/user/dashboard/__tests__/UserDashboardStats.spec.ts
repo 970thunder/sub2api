@@ -72,7 +72,7 @@ function quota(over: Partial<PlatformQuotaItem> & { platform: string }): Platfor
 function mountStats(stats: UserStatsType, platformQuotas: PlatformQuotaItem[] | null = null, isSimple = false) {
   return mount(UserDashboardStats, {
     props: { stats, balance: 0, isSimple, platformQuotas },
-    global: { stubs: { Icon: true } },
+    global: { stubs: { RouterLink: { props: ['to'], template: '<a :href="to"><slot/></a>' } } },
   })
 }
 
@@ -158,5 +158,23 @@ describe('UserDashboardStats 按平台拆分', () => {
   it('简易模式不渲染整块', () => {
     const w = mountStats(makeStats({ by_platform: [usage('openai', 1)] }), null, true)
     expect(w.html()).not.toContain('dashboard.platformBreakdown')
+  })
+})
+
+describe('HyModel dashboard illustrations', () => {
+  it('preserves balance precision, conceals money and respects the payment entry', async () => {
+    const w = mountStats(makeStats())
+    await w.setProps({balance:128.64, frozen:2.5})
+    expect(w.findAll('.hy-art')).toHaveLength(3)
+    expect(w.findAll('.hy-mini')).toHaveLength(4)
+    expect(w.get('.hy-wallet').text()).toContain('$2.50')
+    expect(w.get('.hy-cta').attributes('href')).toBe('/redeem')
+    await w.get('.hy-eye').trigger('click')
+    expect(w.get('.hy-wallet').text()).not.toContain('128.64')
+    expect(w.get('.hy-wallet').text()).not.toContain('2.50')
+    await w.setProps({ topUp:true })
+    expect(w.get('.hy-cta').attributes('href')).toBe('/purchase')
+    await w.setProps({ isSimple:true })
+    expect(w.find('.hy-wallet').exists()).toBe(false)
   })
 })

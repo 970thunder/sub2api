@@ -6,17 +6,19 @@
       :class="['date-picker-trigger', isOpen && 'date-picker-trigger-open']"
     >
       <span class="date-picker-icon">
-        <Icon name="calendar" size="sm" />
+        <slot name="icon"><Icon name="calendar" size="sm" /></slot>
       </span>
       <span class="date-picker-value">
         {{ displayValue }}
       </span>
       <span class="date-picker-chevron">
-        <Icon
-          name="chevronDown"
-          size="sm"
-          :class="['transition-transform duration-200', isOpen && 'rotate-180']"
-        />
+        <slot name="chevron" :open="isOpen">
+          <Icon
+            name="chevronDown"
+            size="sm"
+            :class="['transition-transform duration-200', isOpen && 'rotate-180']"
+          />
+        </slot>
       </span>
     </button>
 

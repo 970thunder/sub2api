@@ -1,0 +1,263 @@
+ :root {
+    --hy-shell-bg: #f3f7fb;
+    --hy-shell-surface: rgba(255, 255, 255, 0.78);
+    --hy-shell-surface-strong: rgba(255, 255, 255, 0.9);
+    --hy-shell-border: rgba(148, 163, 184, 0.22);
+    --hy-shell-text: #142238;
+    --hy-shell-muted: #64748b;
+    --hy-shell-brand: #3b8f9b;
+    --hy-shell-brand-soft: rgba(59, 143, 155, 0.12);
+    --hy-shell-accent: #d97752;
+    --hy-shell-shadow: 0 18px 50px rgba(47, 75, 103, 0.09);
+  }
+
+  html.dark {
+    --hy-shell-bg: #0d1724;
+    --hy-shell-surface: rgba(17, 31, 48, 0.78);
+    --hy-shell-surface-strong: rgba(20, 36, 55, 0.92);
+    --hy-shell-border: rgba(148, 163, 184, 0.16);
+    --hy-shell-text: #e7f0f8;
+    --hy-shell-muted: #91a3b6;
+    --hy-shell-brand: #73c6c1;
+    --hy-shell-brand-soft: rgba(115, 198, 193, 0.12);
+    --hy-shell-accent: #e09a78;
+    --hy-shell-shadow: 0 20px 60px rgba(0, 0, 0, 0.22);
+  }
+
+  .user-shell-root {
+    position: relative;
+    isolation: isolate;
+    background: var(--hy-shell-bg) !important;
+    color: var(--hy-shell-text);
+  }
+
+  .user-shell-root::before {
+    position: fixed;
+    z-index: -2;
+    inset: 0;
+    pointer-events: none;
+    content: '';
+    background:
+      radial-gradient(circle at 12% 6%, rgba(93, 188, 187, 0.15), transparent 28%),
+      radial-gradient(circle at 86% 18%, rgba(125, 145, 225, 0.13), transparent 27%),
+      linear-gradient(135deg, transparent 0 58%, rgba(226, 153, 120, 0.06) 100%);
+  }
+
+  .user-shell-aura {
+    z-index: -1;
+    opacity: 0.72;
+    background:
+      radial-gradient(ellipse at 20% 35%, rgba(91, 188, 183, 0.14), transparent 34%),
+      radial-gradient(ellipse at 82% 72%, rgba(128, 141, 221, 0.13), transparent 31%);
+    filter: blur(28px);
+    transform: translate3d(0, 0, 0);
+    animation: hy-shell-drift 18s ease-in-out infinite alternate;
+  }
+
+  .user-shell-grid {
+    z-index: -1;
+    opacity: 0.32;
+    background-image: linear-gradient(rgba(103, 140, 165, 0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(103, 140, 165, 0.06) 1px, transparent 1px);
+    background-size: 46px 46px;
+    mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), transparent 82%);
+  }
+
+  .user-shell-main {
+    position: relative;
+    z-index: 1;
+  }
+
+  @keyframes hy-shell-drift {
+    from { transform: translate3d(-1.5%, -1%, 0) scale(1); }
+    to { transform: translate3d(1.5%, 1.5%, 0) scale(1.04); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .user-shell-aura { animation: none; }
+}
+
+  .user-shell-sidebar {
+    border-color: var(--hy-shell-border) !important;
+    background: linear-gradient(180deg, rgba(12, 29, 45, 0.95), rgba(16, 37, 56, 0.92)) !important;
+    box-shadow: 18px 0 60px rgba(15, 35, 56, 0.12);
+    backdrop-filter: blur(22px);
+  }
+
+/* HyModel user experience — ABACA dark and DBACA light. */
+:root {
+  --hy-shell-bg: #edf2f8;
+  --hy-shell-surface: rgba(250, 252, 255, 0.88);
+  --hy-shell-surface-strong: rgba(255, 255, 255, 0.96);
+  --hy-shell-border: rgba(47, 83, 125, 0.14);
+  --hy-shell-text: #172d49;
+  --hy-shell-muted: #5d718c;
+  --hy-shell-brand: #376ba9;
+  --hy-shell-brand-soft: rgba(72, 117, 177, 0.1);
+  --hy-shell-accent: #e76d42;
+  --hy-shell-shadow: 0 14px 38px rgba(35, 62, 97, 0.08);
+}
+
+html.dark {
+  --hy-shell-bg: #101014;
+  --hy-shell-surface: rgba(29, 28, 32, 0.86);
+  --hy-shell-surface-strong: rgba(35, 34, 38, 0.96);
+  --hy-shell-border: rgba(255, 244, 235, 0.11);
+  --hy-shell-text: #f8f5f2;
+  --hy-shell-muted: #aaa5a5;
+  --hy-shell-brand: #ff7648;
+  --hy-shell-brand-soft: rgba(255, 103, 57, 0.12);
+  --hy-shell-accent: #ff7446;
+  --hy-shell-shadow: 0 18px 48px rgba(0, 0, 0, 0.2);
+}
+
+.user-shell-root {
+  min-height: 100vh;
+  background-color: var(--hy-shell-bg) !important;
+  color: var(--hy-shell-text);
+}
+
+.user-shell-root::before {
+  background:
+    radial-gradient(ellipse at 82% 3%, rgba(113, 157, 207, 0.16), transparent 36%),
+    radial-gradient(ellipse at 13% 35%, rgba(121, 174, 194, 0.11), transparent 37%),
+    linear-gradient(155deg, #f7f9fc 0%, #edf2f8 58%, #e6edf7 100%);
+}
+
+html.dark .user-shell-root::before {
+  background:
+    radial-gradient(ellipse at 78% 4%, rgba(226, 73, 31, 0.15), transparent 36%),
+    radial-gradient(ellipse at 32% 48%, rgba(75, 39, 39, 0.12), transparent 42%),
+    linear-gradient(145deg, #121216 0%, #101014 52%, #151317 100%);
+}
+
+.user-shell-aura {
+  opacity: 0.5;
+  background:
+    radial-gradient(ellipse at 18% 32%, rgba(120, 181, 201, 0.16), transparent 34%),
+    radial-gradient(ellipse at 82% 70%, rgba(151, 168, 218, 0.14), transparent 31%);
+}
+
+html.dark .user-shell-aura {
+  opacity: 0.35;
+  background:
+    radial-gradient(ellipse at 18% 32%, rgba(239, 86, 41, 0.11), transparent 34%),
+    radial-gradient(ellipse at 82% 70%, rgba(112, 67, 79, 0.11), transparent 31%);
+}
+
+.user-shell-grid {
+  opacity: 0.16;
+  background-image:
+    linear-gradient(rgba(65, 103, 150, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(65, 103, 150, 0.055) 1px, transparent 1px);
+}
+
+html.dark .user-shell-grid {
+  opacity: 0.13;
+  background-image:
+    linear-gradient(rgba(245, 190, 164, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(245, 190, 164, 0.05) 1px, transparent 1px);
+}
+
+.user-shell-sidebar {
+  border-color: var(--hy-shell-border) !important;
+  background: linear-gradient(180deg, rgba(244, 248, 253, 0.96), rgba(232, 239, 248, 0.96)) !important;
+  box-shadow: 16px 0 48px rgba(35, 62, 97, 0.07);
+  backdrop-filter: blur(24px);
+}
+
+html.dark .user-shell-sidebar {
+  background: linear-gradient(180deg, rgba(20, 20, 24, 0.97), rgba(25, 24, 28, 0.97)) !important;
+  box-shadow: 18px 0 48px rgba(0, 0, 0, 0.22);
+}
+
+.user-shell-sidebar .sidebar-header,
+.user-shell-sidebar > .mt-auto {
+  border-color: var(--hy-shell-border) !important;
+}
+
+.user-shell-sidebar .sidebar-brand-title {
+  color: #203b5d !important;
+}
+
+html.dark .user-shell-sidebar .sidebar-brand-title {
+  color: #f6f1ed !important;
+}
+
+.user-shell-sidebar .sidebar-link {
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  color: #596d87 !important;
+  transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
+}
+
+html.dark .user-shell-sidebar .sidebar-link {
+  color: #b4afb0 !important;
+}
+
+.user-shell-sidebar .sidebar-link:hover {
+  color: #214a78 !important;
+  border-color: rgba(72, 117, 177, 0.13);
+  background: rgba(72, 117, 177, 0.08) !important;
+  transform: translateX(2px);
+}
+
+html.dark .user-shell-sidebar .sidebar-link:hover {
+  color: #fff3ed !important;
+  border-color: rgba(255, 117, 70, 0.2);
+  background: rgba(255, 117, 70, 0.09) !important;
+}
+
+.user-shell-sidebar .sidebar-link-active {
+  color: #24537f !important;
+  border-color: rgba(64, 109, 165, 0.16) !important;
+  background: linear-gradient(120deg, rgba(126, 169, 211, 0.2), rgba(185, 202, 230, 0.19)) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.65), 0 8px 22px rgba(51, 91, 137, 0.08);
+}
+
+html.dark .user-shell-sidebar .sidebar-link-active {
+  color: #fff6ef !important;
+  border-color: rgba(255, 124, 76, 0.25) !important;
+  background: linear-gradient(125deg, rgba(205, 61, 28, 0.34), rgba(102, 49, 43, 0.2)) !important;
+  box-shadow: inset 0 1px rgba(255, 242, 228, 0.12), 0 8px 22px rgba(141, 47, 25, 0.13);
+}
+
+.user-shell-sidebar .sidebar-link > svg,
+.user-shell-sidebar .sidebar-svg-icon {
+  filter: drop-shadow(0 3px 6px rgba(59, 96, 140, 0.1));
+}
+
+html.dark .user-shell-sidebar .sidebar-link > svg,
+html.dark .user-shell-sidebar .sidebar-svg-icon {
+  filter: drop-shadow(0 3px 8px rgba(245, 110, 63, 0.16));
+}
+
+.user-shell-header {
+  border-color: var(--hy-shell-border) !important;
+  background: rgba(247, 250, 254, 0.78) !important;
+  box-shadow: 0 12px 34px rgba(35, 62, 97, 0.045);
+  backdrop-filter: blur(24px);
+}
+
+html.dark .user-shell-header {
+  background: rgba(19, 19, 23, 0.77) !important;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.14);
+}
+
+.user-shell-header .group.relative {
+  border: 1px solid rgba(66, 105, 151, 0.12);
+  background: rgba(255, 255, 255, 0.65) !important;
+}
+
+html.dark .user-shell-header .group.relative {
+  border-color: rgba(255, 244, 235, 0.1);
+  background: rgba(255, 255, 255, 0.055) !important;
+}
+
+.user-shell-header .rounded-xl.bg-gradient-to-br {
+  box-shadow: 0 0 0 3px rgba(85, 131, 182, 0.1), 0 9px 22px rgba(35, 62, 97, 0.12);
+}
+
+html.dark .user-shell-header .rounded-xl.bg-gradient-to-br {
+  box-shadow: 0 0 0 3px rgba(255, 116, 70, 0.12), 0 9px 22px rgba(0, 0, 0, 0.22);
+}

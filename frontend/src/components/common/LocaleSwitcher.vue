@@ -6,14 +6,16 @@
       class="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
       :title="currentLocale?.name"
     >
-      <span class="text-base">{{ currentLocale?.flag }}</span>
+      <slot name="icon"><span class="text-base">{{ currentLocale?.flag }}</span></slot>
       <span class="hidden sm:inline">{{ currentLocale?.code.toUpperCase() }}</span>
-      <Icon
-        name="chevronDown"
-        size="xs"
-        class="text-gray-400 transition-transform duration-200"
-        :class="{ 'rotate-180': isOpen }"
-      />
+      <slot name="chevron" :open="isOpen">
+        <Icon
+          name="chevronDown"
+          size="xs"
+          class="text-gray-400 transition-transform duration-200"
+          :class="{ 'rotate-180': isOpen }"
+        />
+      </slot>
     </button>
 
     <transition name="dropdown">

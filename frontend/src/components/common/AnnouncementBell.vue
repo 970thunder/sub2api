@@ -7,7 +7,7 @@
       :class="{ 'text-blue-600 dark:text-blue-400': unreadCount > 0 }"
       :aria-label="t('announcements.title')"
     >
-      <Icon name="bell" size="md" />
+      <slot name="icon"><Icon name="bell" size="md" /></slot>
       <!-- 未读红点 -->
       <span
         v-if="unreadCount > 0"

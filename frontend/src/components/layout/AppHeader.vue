@@ -1,5 +1,5 @@
 <template>
-  <header class="glass sticky top-0 z-30 border-b border-gray-200/50 dark:border-dark-700/50">
+  <header class="glass user-shell-header sticky top-0 z-30 border-b border-gray-200/50 dark:border-dark-700/50">
     <div class="flex h-16 items-center justify-between gap-2 px-2 sm:px-4 md:px-6">
       <!-- Left: Mobile Menu Toggle + Page Title -->
       <div class="flex shrink-0 items-center gap-2 sm:gap-4">
@@ -11,7 +11,13 @@
           <Icon name="menu" size="md" />
         </button>
 
-        <div class="hidden lg:block">
+        <div v-if="route.name === 'Dashboard'" class="hidden items-center gap-3 lg:flex hy-dashboard-header-crumb">
+          <span>{{ t('dashboard.console.workspace') }}</span>
+          <HyIcon name="chev" :size="14" />
+          <strong>{{ t('dashboard.title') }}</strong>
+        </div>
+
+        <div v-else class="hidden lg:block">
           <h1 class="text-lg font-semibold text-gray-900 dark:text-white">
             {{ pageTitle }}
           </h1>
@@ -22,9 +28,11 @@
       </div>
 
       <!-- Right: Announcements + Docs + Language + Subscriptions + Balance + User Dropdown -->
-      <div class="flex min-w-0 items-center gap-1 sm:gap-3">
+      <div class="hy-tools flex min-w-0 items-center gap-1 sm:gap-3">
         <!-- Announcement Bell -->
-        <AnnouncementBell v-if="user" />
+        <AnnouncementBell v-if="user" class="hy-bell">
+          <template v-if="dashboard" #icon><HyIcon name="bell" :size="19" /></template>
+        </AnnouncementBell>
 
         <!-- Docs Link -->
         <a
@@ -51,17 +59,23 @@
         </router-link>
 
         <!-- Language Switcher -->
-        <LocaleSwitcher />
+        <LocaleSwitcher class="hy-language">
+          <template v-if="dashboard" #icon><HyIcon name="globe" :size="16" /></template>
+          <template v-if="dashboard" #chevron="{ open }">
+            <HyIcon name="down" :size="13" class="transition-transform" :class="{ 'rotate-180': open }" />
+          </template>
+        </LocaleSwitcher>
 
         <!-- Subscription Progress (for users with active subscriptions; not mounted at all when the feature is off) -->
         <SubscriptionProgressMini v-if="user && subscriptionFeatureEnabled" />
 
         <!-- Balance Display -->
         <div
-          v-if="user"
-          class="group relative hidden items-center gap-2 rounded-xl bg-primary-50 px-3 py-1.5 dark:bg-primary-900/20 sm:flex"
+          v-if="user && !concealed"
+          class="hy-funds group relative hidden items-center gap-2 rounded-xl bg-primary-50 px-3 py-1.5 dark:bg-primary-900/20 sm:flex"
         >
-          <svg
+          <HyIcon v-if="dashboard" name="wallet" :size="17" />
+          <svg v-else
             class="h-4 w-4 text-primary-600 dark:text-primary-400"
             fill="none"
             viewBox="0 0 24 24"
@@ -107,7 +121,7 @@
         <div v-if="user" class="relative" ref="dropdownRef">
           <button
             @click="toggleDropdown"
-            class="flex items-center gap-2 rounded-xl p-1.5 transition-colors hover:bg-gray-100 dark:hover:bg-dark-800"
+            class="hy-account flex items-center gap-2 rounded-xl p-1.5 transition-colors hover:bg-gray-100 dark:hover:bg-dark-800"
             :aria-label="t('common.userMenu')"
           >
             <div class="flex h-8 w-8 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-primary-500 to-primary-600 text-sm font-medium text-white shadow-sm">
@@ -117,7 +131,7 @@
                 :alt="displayName"
                 class="h-full w-full object-cover"
               >
-              <span v-else>{{ userInitials }}</span>
+              <span v-else>{{ dashboard ? Array.from(userInitials)[0] : userInitials }}</span>
             </div>
             <div class="hidden text-left md:block">
               <div class="text-sm font-medium text-gray-900 dark:text-white">
@@ -127,7 +141,8 @@
                 {{ t('admin.users.roles.' + user.role) }}
               </div>
             </div>
-            <Icon name="chevronDown" size="sm" class="hidden text-gray-400 md:block" />
+            <HyIcon v-if="dashboard" name="down" :size="15" class="hidden md:block" />
+            <Icon v-else name="chevronDown" size="sm" class="hidden text-gray-400 md:block" />
           </button>
 
           <!-- Dropdown Menu -->
@@ -142,7 +157,7 @@
               </div>
 
               <!-- Balance (mobile only) -->
-              <div class="border-b border-gray-100 px-4 py-2 dark:border-dark-700 sm:hidden">
+              <div v-if="!concealed" class="border-b border-gray-100 px-4 py-2 dark:border-dark-700 sm:hidden">
                 <div class="text-xs text-gray-500 dark:text-dark-400">
                   {{ t('common.balance') }}
                 </div>
@@ -252,6 +267,10 @@
 </template>
 
 <script setup lang="ts">
+import HyIcon from '@/components/user/dashboard/HyIcon.vue'
+import { inject, type Ref } from 'vue'
+const concealed = inject<Ref<boolean> | null>('hyBalanceHidden', null)
+
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -268,6 +287,7 @@ import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
 
 const router = useRouter()
 const route = useRoute()
+const dashboard = computed(() => route.name === 'Dashboard')
 const { t } = useI18n()
 const appStore = useAppStore()
 const authStore = useAuthStore()

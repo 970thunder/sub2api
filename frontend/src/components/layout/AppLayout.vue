@@ -1,21 +1,28 @@
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-dark-950">
+  <div
+    class="user-shell-root min-h-screen bg-gray-50 dark:bg-dark-950"
+    :class="{ 'user-shell-dashboard': route.name === 'Dashboard' }"
+    :style="{ '--hy-sidebar-width': sidebarCollapsed ? '72px' : '215px' }"
+  >
     <!-- Background Decoration -->
-    <div class="pointer-events-none fixed inset-0 bg-mesh-gradient"></div>
+    <div class="user-shell-aura pointer-events-none fixed inset-0" aria-hidden="true"></div>
+    <div class="user-shell-grid pointer-events-none fixed inset-0" aria-hidden="true"></div>
+    <div class="pointer-events-none fixed inset-0 bg-mesh-gradient opacity-60"></div>
+    <DashboardSky v-if="route.name === 'Dashboard'" />
 
     <!-- Sidebar -->
     <AppSidebar />
 
     <!-- Main Content Area -->
     <div
-      class="relative min-h-screen transition-all duration-300"
+      class="user-shell-content relative min-h-screen transition-all duration-300"
       :class="[sidebarCollapsed ? 'lg:ml-[72px]' : 'lg:ml-64']"
     >
       <!-- Header -->
       <AppHeader />
 
       <!-- Main Content -->
-      <main class="p-4 md:p-6 lg:p-8">
+      <main class="user-shell-main p-4 md:p-6 lg:p-8">
         <slot />
       </main>
     </div>
@@ -24,7 +31,11 @@
 
 <script setup lang="ts">
 import '@/styles/onboarding.css'
+import '@/styles/user-shell.css'
+import '@/styles/hy-dashboard.css'
+import DashboardSky from '@/components/user/dashboard/DashboardSky.vue'
 import { computed, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { useAppStore } from '@/stores'
 import { useAuthStore } from '@/stores/auth'
 import { useOnboardingTour } from '@/composables/useOnboardingTour'
@@ -34,6 +45,7 @@ import AppHeader from './AppHeader.vue'
 
 const appStore = useAppStore()
 const authStore = useAuthStore()
+const route = useRoute()
 const sidebarCollapsed = computed(() => appStore.sidebarCollapsed)
 const isAdmin = computed(() => authStore.user?.role === 'admin')
 
