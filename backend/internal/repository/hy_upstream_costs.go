@@ -3,6 +3,8 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"os"
+	"strconv"
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -97,6 +99,17 @@ WITH config AS MATERIALIZED (
  FROM gaps l
 ), usage AS (
  SELECT l.*,u.role,
+   -- Invoice-derived estimate for one account and two exact routed SKUs.
+   -- Do not extrapolate to cache writes, other rates or a changed pricing basis.
+   CASE WHEN l.account_id=$4::bigint AND l.hy_upstream_host='api.fluxapi.vip'
+         AND l.created_at >= TIMESTAMPTZ '2026-12-27 00:00:00+08'
+         AND l.billing_mode='token'
+         AND coalesce(nullif(l.upstream_model,''),l.model) IN ('deepseek-v4.1-flash','deepseek-v4.1-flash-1214')
+     THEN CASE WHEN l.hy_declared_rate=0.06 AND l.upstream_endpoint='/v1/chat/completions'
+                AND l.cache_creation_tokens=0 AND l.input_tokens>=0 AND l.output_tokens>=0 AND l.cache_read_tokens>=0
+                AND l.account_stats_cost=(l.input_tokens*0.15+l.output_tokens*0.60+l.cache_read_tokens*0.003)*0.000001
+               THEN 'fluxFlash' ELSE 'fluxUnverified' END
+   END AS flash_tariff,
    CASE WHEN l.upstream_endpoint IN ('/v1/messages','/messages') THEN 'anthropic'
         WHEN l.upstream_endpoint IN ('/v1/responses','/responses','/v1/responses/compact','/responses/compact') THEN 'responses'
         WHEN l.upstream_endpoint IN ('/v1/chat/completions','/chat/completions') THEN 'chat_completions'
@@ -145,12 +158,14 @@ WITH config AS MATERIALIZED (
         CASE WHEN kind='image' THEN image_count WHEN kind IN ('search','request') THEN 1 END AS units,
         CASE WHEN kind IN ('image','search','request') THEN price END AS line_price,
         account_stats_cost IS NULL AS missing_account_price,
-        price>0 AS positive,reason,
+        price>0 AS positive,reason,flash_tariff,
         count(*) AS requests,
         sum(input_tokens::bigint+output_tokens+cache_creation_tokens+cache_read_tokens) AS tokens,
-        sum(actual_cost) AS charged,sum(price) AS base
+        sum(actual_cost) AS charged,sum(price) AS local_base,
+        coalesce(sum((input_tokens*2.0+output_tokens*8.0+cache_read_tokens*0.04)*0.000001)
+                 FILTER (WHERE flash_tariff='fluxFlash'),sum(price)) AS base
  FROM attributed
- GROUP BY 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18
+ GROUP BY 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19
  LIMIT 10001
 ), tariffs AS (
  SELECT b.*,a.name AS account_name,g.name AS group_name,
@@ -165,6 +180,7 @@ WITH config AS MATERIALIZED (
  -- across tariff changes and never multiply a fixed charge by a token rate.
  SELECT *,CASE WHEN host IS NULL THEN 'missingHost'
                WHEN NOT positive THEN 'missingPrice'
+               WHEN flash_tariff IS NOT NULL THEN flash_tariff
                WHEN kind='token' AND declared_rate IS NOT NULL THEN origin
                WHEN kind='token' THEN coalesce(reason,'unavailable')
                WHEN kind='unsupported' THEN 'unsupportedMode'
@@ -174,7 +190,7 @@ WITH config AS MATERIALIZED (
  FROM tariffs
 ), factors AS (
  SELECT *,CASE WHEN source IN ('groupPrice','recordPrice','accountPrice') THEN conversion
-               WHEN source IN ('history','snapshot','neighbor') THEN declared_rate*conversion END AS factor
+               WHEN source IN ('history','snapshot','neighbor','fluxFlash') THEN declared_rate*conversion END AS factor
  FROM classified
 ), report AS (
  SELECT day,host,account_id,account_name,group_id,group_name,requested,model,scope,
@@ -183,7 +199,7 @@ WITH config AS MATERIALIZED (
         CASE WHEN units>0 THEN round(line_price/units,10)::text END AS unit_price,
         group_price::text AS group_price,
         requests,tokens,CASE WHEN missing_account_price AND source<>'groupPrice' THEN requests ELSE 0 END AS fallback,
-        charged::text,base::text,(base*rate)::text AS original,
+        charged::text,base::text,(local_base*rate)::text AS original,
         CASE WHEN factor IS NULL THEN requests ELSE 0 END AS unchecked,
         coalesce(base*factor,0)::text AS cost,
         CASE WHEN factor IS NOT NULL THEN charged ELSE 0 END::text AS matched
@@ -201,7 +217,12 @@ func (r *usageLogRepository) UpstreamCosts(ctx context.Context, start, end strin
 	if err != nil {
 		return nil, err
 	}
+	// Deployment-specific account IDs stay out of the repository. NULL disables the rule.
+	var flashAccount any
+	if id, err := strconv.ParseInt(os.Getenv("HY_FLUXAI_FLASH_ACCOUNT_ID"), 10, 64); err == nil && id > 0 {
+		flashAccount = id
+	}
 	var data []byte
-	err = scanSingleRow(ctx, r.sql, upstreamCostsSQL, []any{start, end, config}, &data)
+	err = scanSingleRow(ctx, r.sql, upstreamCostsSQL, []any{start, end, config, flashAccount}, &data)
 	return json.RawMessage(data), err
 }

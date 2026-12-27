@@ -42,6 +42,7 @@ services:
       # Auto Setup (REQUIRED for Docker deployment)
       # =======================================================================
       - AUTO_SETUP=true
+      - HY_FLUXAI_FLASH_ACCOUNT_ID=${HY_FLUXAI_FLASH_ACCOUNT_ID:-}
 
       # =======================================================================
       # Server Configuration

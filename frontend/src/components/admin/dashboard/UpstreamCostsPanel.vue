@@ -168,6 +168,7 @@ function drill(r: CostRow) {
           <p v-if="!wallet">{{ label('noMargin') }}</p>
           <p v-if="totals.history" class="warn">{{ label('historyNote', {n: count(totals.history)}) }}</p>
           <p v-if="totals.snapshot">{{ label('snapshotNote', {n: count(totals.snapshot)}) }}</p>
+          <p v-if="totals.fluxFlash">{{ label('fluxFlashNote', { n: count(totals.fluxFlash) }) }}</p>
           <p v-if="totals.fixed" class="warn">{{ label('fixedNote', { n: count(totals.fixed) }) }}</p>
           <p v-if="totals.neighbor" class="warn">{{ label('neighborNote', { n: count(totals.neighbor) }) }}</p>
           <p v-if="totals.unchecked" class="warn">{{ label('unchecked', {n: count(totals.unchecked)}) }}</p>

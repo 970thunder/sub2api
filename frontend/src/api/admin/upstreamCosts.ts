@@ -15,7 +15,7 @@ export interface CostRow {
   user_rate: number
   declared_rate: number | null
   conversion: number
-  source: 'snapshot' | 'history' | 'neighbor' | 'groupPrice' | 'accountPrice' | 'recordPrice'
+  source: 'snapshot' | 'fluxFlash' | 'fluxUnverified' | 'history' | 'neighbor' | 'groupPrice' | 'accountPrice' | 'recordPrice'
     | 'routeMismatch' | 'probeFailed' | 'probeUnsupported' | 'invalidDeclaration' | 'missingDeclaration'
     | 'missingHost' | 'missingPrice' | 'unsupportedMode' | 'unavailable'
   kind: 'token' | 'image' | 'search' | 'request' | 'unsupported'

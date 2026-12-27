@@ -250,6 +250,65 @@ func TestUpstreamCostsPostgres(t *testing.T) {
 			require.Equal(t, "0", row["matched"])
 		}
 	}
+
+	// Each batch has the same token mix but a different local selling price.
+	// The purchase price must not inherit the user's peak schedule or either local multiplier.
+	t.Setenv("HY_FLUXAI_FLASH_ACCOUNT_ID", "4")
+	_, err = tx.Exec(`
+ INSERT INTO usage_logs(created_at,user_id,account_id,group_id,model,upstream_model,requested_model,upstream_endpoint,
+   hy_upstream_host,hy_declared_rate,input_tokens,output_tokens,cache_read_tokens,cache_creation_tokens,
+   account_stats_cost,total_cost,actual_cost,rate_multiplier,account_rate_multiplier,billing_type)
+ SELECT '2026-12-26 16:00Z',1,4,1,'alias',m,'alias','/v1/chat/completions',
+   'api.fluxapi.vip',0.06,1000000,100000,2000000,0,0.216,sale,sale*0.15,0.15,2,0
+ FROM unnest(ARRAY['deepseek-v4.1-flash','deepseek-v4.1-flash-1214']) m CROSS JOIN unnest(ARRAY[1.44,2.88]) sale;
+ INSERT INTO usage_logs(created_at,user_id,account_id,model,upstream_model,requested_model,upstream_endpoint,
+   hy_upstream_host,hy_declared_rate,input_tokens,output_tokens,cache_read_tokens,cache_creation_tokens,
+   account_stats_cost,total_cost,actual_cost,billing_mode)
+ SELECT CASE WHEN tag='earlier' THEN '2026-12-26 15:59:59Z' ELSE '2026-12-26 16:00Z' END::timestamptz,
+   1,CASE WHEN tag='account' THEN 3 ELSE 4 END,'deepseek-v4.1-flash',
+   CASE WHEN tag='other' THEN 'deepseek-v4.1-flash-extra' END,tag,'/v1/chat/completions',
+   CASE WHEN tag='host' THEN 'api.fluxapi.vip.example' ELSE 'api.fluxapi.vip' END,
+   CASE WHEN tag='rate' THEN 0.07 WHEN tag='missing' THEN 0 ELSE 0.06 END,
+   1,0,0,CASE WHEN tag='write' THEN 1 ELSE 0 END,
+   CASE WHEN tag='changed' THEN 0.9 ELSE 0.00000015 END,1,1,CASE WHEN tag='fixed' THEN 'per_request' ELSE 'token' END
+ FROM unnest(ARRAY['earlier','account','other','host','rate','missing','write','changed','fixed','tiny']) tag;`)
+	require.NoError(t, err)
+	require.Equal(t, "snapshot", read("2026-12-26")[0]["source"])
+	rows = read("2026-12-27")
+	require.Len(t, rows, 11)
+	for _, r := range rows {
+		switch r["requested"] {
+		case "alias":
+			require.Equal(t, "fluxFlash", r["source"])
+			require.Equal(t, 2., r["requests"])
+			require.Equal(t, "5.76000000", r["base"])
+			require.Equal(t, "0.34560000000000000", r["cost"])
+			require.Equal(t, "0.864", r["original"])
+			require.Equal(t, "0.6480", r["charged"])
+			require.Equal(t, r["charged"], r["matched"])
+		case "tiny":
+			require.Equal(t, "fluxFlash", r["source"])
+			require.Equal(t, "0.00000012000000000", r["cost"])
+		case "account", "other", "host":
+			require.Equal(t, "snapshot", r["source"])
+			require.Equal(t, "0.00000000900000000", r["cost"])
+		case "fixed":
+			require.Equal(t, "accountPrice", r["source"])
+		case "write", "rate", "changed", "missing":
+			require.Equal(t, "fluxUnverified", r["source"])
+			require.Equal(t, 1., r["unchecked"])
+			require.Equal(t, "0", r["matched"])
+			require.Equal(t, "0", r["cost"])
+		default:
+			t.Fatalf("unexpected row %v", r)
+		}
+	}
+	for _, id := range []string{"", "-4", "invalid"} {
+		t.Setenv("HY_FLUXAI_FLASH_ACCOUNT_ID", id)
+		for _, r := range read("2026-12-27") {
+			require.NotContains(t, r["source"], "flux")
+		}
+	}
 }
 
 // Exercise the actual SQL writers against a temporary table. Matching the

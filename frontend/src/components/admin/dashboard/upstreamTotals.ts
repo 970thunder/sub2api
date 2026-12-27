@@ -19,7 +19,7 @@ export type Dimension = typeof dimensions[number]
 export function total() {
   return {
     requests: 0, tokens: 0, unchecked: 0, fallback: 0, adjusted: 0, history: 0, snapshot: 0,
-    neighbor: 0, images: 0, calls: 0, fixed: 0,
+    neighbor: 0, fluxFlash: 0, images: 0, calls: 0, fixed: 0,
     base: BigInt(0), original: BigInt(0), cost: BigInt(0), matched: BigInt(0),
     charged: BigInt(0), gap: BigInt(0)
   }
@@ -32,7 +32,8 @@ export function add(t: Total, row: CostRow) {
   t.unchecked += row.unchecked
   const priced = row.requests - row.unchecked
   if (row.conversion === 0.1) t.adjusted += priced
-  if (row.source === 'snapshot') t.snapshot += priced
+  if (row.source === 'snapshot' || row.source === 'fluxFlash') t.snapshot += priced
+  if (row.source === 'fluxFlash') t.fluxFlash += priced
   if (row.source === 'history') t.history += priced
   if (row.source === 'neighbor') t.neighbor += priced
   if (row.kind === 'image') t.images += row.quantity

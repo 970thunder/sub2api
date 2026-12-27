@@ -21,6 +21,33 @@ const response = {
 }
 beforeEach(() => get.mockReset().mockResolvedValue(response))
 
+it('shows the invoice estimate separately from local stats and excludes unverified costs', async () => {
+  const flash: CostRow = {
+    ...base, host: 'api.fluxapi.vip', model: 'deepseek-v4.1-flash', source: 'fluxFlash',
+    conversion: 1, declared_rate: 0.06, factor: 0.06, cost: '0.34560000000000000',
+    requests: 2, charged: '0.6480', matched: '0.6480', base: '5.76000000', original: '0.864'
+  }
+  const rows: CostRow[] = [flash, {
+    ...flash, source: 'fluxUnverified', factor: null, matched: '0', cost: '0', unchecked: 2
+  }]
+  const { groups, summary } = groupCosts(rows, 'rates', true)
+  expect(groups).toHaveLength(2)
+  expect(summary.fluxFlash).toBe(2)
+  expect(summary.snapshot).toBe(2)
+  expect(summary.unchecked).toBe(2)
+  expect(summary.gap).toBe(units('0.3024'))
+  get.mockResolvedValueOnce({ ...response, rows })
+  const w = mount(UpstreamCostsPanel)
+  await flushPromises()
+  expect(w.text()).toContain('fluxFlashNote')
+  expect(w.get('tbody td[data-title="cost"]').text()).toContain('$0.3456')
+  await w.get('button.link').trigger('click')
+  await w.get('button.link').trigger('click')
+  expect(w.get('tbody').text()).toContain('fluxFlash')
+  expect(w.get('tbody').text()).toContain('fluxUnverified')
+  w.unmount()
+})
+
 it('uses decimal amounts, excludes unmatched charges and groups by snapshot', () => {
   const rows = [
     { ...base, matched: '0.1', cost: '0.30000000000001' },
