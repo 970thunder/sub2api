@@ -203,3 +203,19 @@ func TestAIPaySettingsOffAndEncrypted(t *testing.T) {
 	_, err = NewPaymentConfigService(client, settings, nil).CreateProviderInstance(ctx, req)
 	require.Error(t, err)
 }
+
+func TestAIPayResumeReturnsGatewayClosureImmediately(t *testing.T) {
+	s, o, stub, user := aiPayFixture(t)
+	s.resumeService = NewPaymentResumeService([]byte("0123456789abcdef0123456789abcdef"))
+	token, err := s.resumeService.CreateToken(ResumeTokenClaims{
+		OrderID: o.ID, UserID: o.UserID, PaymentType: payment.TypeAIPay,
+		CanonicalReturnURL: "https://app.example.test/payment/result",
+	})
+	require.NoError(t, err)
+	stub.resp.Status = payment.ProviderStatusFailed
+	got, err := s.GetPublicOrderByResumeToken(context.Background(), token)
+	require.NoError(t, err)
+	require.Equal(t, OrderStatusCancelled, got.Status)
+	require.Zero(t, user.Balance)
+	require.Equal(t, 1, stub.queryCalls)
+}
