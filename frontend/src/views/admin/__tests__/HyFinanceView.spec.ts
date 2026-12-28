@@ -64,13 +64,29 @@ describe('HyFinanceView', () => {
   it('keeps unclassified legacy credits separate from cash awaiting review', async () => {
     get.mockResolvedValueOnce({ data: {
       ...book, pending: 0, unconfirmed: 0, estimated: 0,
-      legacy_unclassified: 103695.93, legacy_unclassified_count: 104,
+      legacy_unclassified: 103695.93, legacy_unclassified_count: 103,
     } })
     const wrapper = await render()
     expect(wrapper.text()).toContain('待核收款额度 · 0 笔')
-    expect(wrapper.text()).toContain('104 笔历史额度未分类，不计入待收款')
+    expect(wrapper.text()).toContain('103 笔历史额度未分类，不计入待收款')
     expect(wrapper.find('details').element.open).toBe(false)
     expect(wrapper.text()).toContain('103,695.93')
+  })
+
+  it('does not offer confirmation for historic unclassified credits', async () => {
+    get.mockImplementation(() => Promise.resolve({ data: {
+      ...book,
+      rows: [{
+        id: 7, kind: 'redeem', occurred: '2026-04-09T00:00:00Z', credits: 10,
+        before_balance: 0, after_balance: 10, cash: null, bonus: 0, currency: 'CNY', paid_at: null,
+        channel: '', historic: true, revision: 0, pending: true, cash_pending: false,
+      }],
+    } }))
+    const wrapper = await render()
+    await wrapper.findAll('button').find(button => button.text() === '账本')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.ledger').text()).toContain('历史未分类')
+    expect(wrapper.get('.ledger').findAll('button')).toHaveLength(0)
   })
 
   it('never shows a full period margin for incomplete cost history', async () => {

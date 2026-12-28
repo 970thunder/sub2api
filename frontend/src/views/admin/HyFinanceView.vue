@@ -197,7 +197,7 @@ const selectedRows = computed(
   () =>
     book.value?.rows.filter((x) => selected.value.includes(x.id) && x.kind === 'redeem' && x.cash_pending) || [],
 )
-const writeable = (r: EventRow) => r.pending || r.revision > 0 || (r.kind === 'admin' && r.credits > 0)
+const writeable = (r: EventRow) => r.cash_pending || r.revision > 0
 let seq = 0
 function range(from = draftStart.value, to = draftEnd.value) {
   draftStart.value = from
