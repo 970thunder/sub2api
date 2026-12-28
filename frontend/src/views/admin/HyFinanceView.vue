@@ -447,8 +447,9 @@ function csv() {
                 v-for="d in trend"
                 :key="d.day"
                 :title="d.day + ' ' + money(d.net)"
+                :data-month="monthly ? d.day.slice(-2) : undefined"
                 :style="{
-                  height: d.net ? Math.max(4, (Math.abs(d.net) / trendMax) * 100) : 1 + '%',
+                  height: (d.net ? Math.max(4, (Math.abs(d.net) / trendMax) * 100) : 1) + '%',
                   background: d.net < 0 ? '#ff8b67' : '#75e7c2',
                 }"
               ></div>
@@ -964,11 +965,21 @@ function csv() {
   min-width: min(100%, 240px);
 }
 .graph div {
+  position: relative;
   flex: 1;
   max-width: 38px;
   min-width: 0;
   border-radius: 6px;
   opacity: 0.9;
+}
+.graph div[data-month]::after {
+  content: attr(data-month);
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 50%;
+  transform: translateX(-50%);
+  color: #d7e7e9;
+  font-size: 10px;
 }
 .graph div:hover {
   opacity: 1;

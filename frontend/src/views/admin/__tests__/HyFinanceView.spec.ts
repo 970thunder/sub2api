@@ -37,6 +37,7 @@ describe('HyFinanceView', () => {
     await flushPromises()
     expect(params()).toMatchObject({ start_date: '2024-01-01', end_date: '2024-12-31' })
     expect(wrapper.text()).toContain('366 天')
+    expect(wrapper.get('.graph div').attributes('style')).toContain('height: 100%')
     await wrapper.get('button.month').trigger('click')
     await flushPromises()
     expect(params()).toMatchObject({ basis: 'paid', start_date: '2024-02-01', end_date: '2024-02-29' })
