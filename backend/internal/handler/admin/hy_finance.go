@@ -53,21 +53,26 @@ const financeQuery = `
 WITH bounds AS (
  SELECT $1::date::timestamp AT TIME ZONE 'Asia/Shanghai' lo, ($2::date+1)::timestamp AT TIME ZONE 'Asia/Shanghai' hi
 ), period AS MATERIALIZED (
- SELECT b.* FROM hy_finance_book b,bounds WHERE occurred>=lo AND occurred<hi
+ SELECT b.*,
+	  coalesce(u.role,'') AS user_role,
+  (b.pending AND NOT b.historic AND coalesce(u.role,'')='user' AND
+   (b.kind='redeem' OR (b.kind='admin' AND b.channel IN ('offline','alipay','wechat')))) AS cash_pending
+ FROM hy_finance_book b LEFT JOIN users u ON u.id=b.user_id,bounds WHERE b.occurred>=lo AND b.occurred<hi
 ), cashflow AS MATERIALIZED (
- SELECT b.* FROM hy_finance_book b,bounds WHERE paid_at>=lo AND paid_at<hi AND cash IS NOT NULL
+	 SELECT b.*,''::text AS user_role,false AS cash_pending FROM hy_finance_book b,bounds WHERE paid_at>=lo AND paid_at<hi AND cash IS NOT NULL
 ), entries AS (
  SELECT b.*, occurred AS sort_time FROM period b WHERE NOT $6::boolean
  UNION ALL SELECT b.*, paid_at AS sort_time FROM cashflow b WHERE $6
 ), selected AS MATERIALIZED (
- SELECT * FROM entries WHERE ($3='' OR kind=$3 OR ($3='pending' AND pending)) AND ($4::bigint=0 OR user_id=$4)
+ SELECT * FROM entries WHERE ($3='' OR kind=$3 OR ($3='pending' AND cash_pending)) AND ($4::bigint=0 OR user_id=$4)
 ), page AS (
  SELECT id,kind,user_id,actor,occurred,credits,before_balance,after_balance,bonus,cash,currency,channel,paid_at,ref,
-  historic,revision,pending,confirmed_by,note,reason,
+  historic,revision,pending,cash_pending,confirmed_by,note,reason,
   (SELECT state FROM hy_finance_outbox o WHERE o.event_id=selected.id) delivery
  FROM selected ORDER BY sort_time DESC,id DESC LIMIT 50 OFFSET $5
 ), daily AS (
- SELECT (occurred AT TIME ZONE 'Asia/Shanghai')::date AS day, sum(greatest(credits,0)) issued,
+	 SELECT (occurred AT TIME ZONE 'Asia/Shanghai')::date AS day,
+	  sum(greatest(credits,0)) FILTER(WHERE user_role='user') issued,
   count(*) events FROM period GROUP BY 1
 ), receipts AS (
  SELECT (paid_at AT TIME ZONE 'Asia/Shanghai')::date AS day,sum(cash) amount,
@@ -90,10 +95,12 @@ SELECT json_build_object(
  'as_of',now(),'from',$1::date,'to',$2::date,
  'total',(SELECT count(*) FROM selected),
  'rows',coalesce((SELECT json_agg(page) FROM page),'[]'),
- 'issued',coalesce((SELECT sum(credits) FROM period WHERE credits>0),0),
- 'pending',coalesce((SELECT sum(credits) FROM period WHERE pending),0),
- 'estimated',coalesce((SELECT sum(credits) FROM period WHERE pending AND kind='redeem'),0),
- 'unconfirmed',(SELECT count(*) FROM period WHERE pending),
+	'issued',coalesce((SELECT sum(credits) FROM period WHERE credits>0 AND user_role='user'),0),
+ 'pending',coalesce((SELECT sum(credits) FROM period WHERE cash_pending),0),
+ 'estimated',coalesce((SELECT sum(credits) FROM period WHERE cash_pending AND kind='redeem'),0),
+ 'unconfirmed',(SELECT count(*) FROM period WHERE cash_pending),
+	'legacy_unclassified',coalesce((SELECT sum(credits) FROM period WHERE historic AND pending),0),
+	'legacy_unclassified_count',(SELECT count(*) FROM period WHERE historic AND pending),
  'refund_unknown',(SELECT count(*) FROM period WHERE kind='refund' AND cash IS NULL),
  'received',coalesce((SELECT sum(cash) FROM cashflow WHERE currency='CNY' AND cash>0),0),
  'refunds',coalesce((SELECT -sum(cash) FROM cashflow WHERE currency='CNY' AND kind='refund'),0),
@@ -104,10 +111,12 @@ SELECT json_build_object(
  'monthly',(SELECT json_agg(monthly ORDER BY month) FROM monthly),
  'first_event',(SELECT (min(occurred) AT TIME ZONE 'Asia/Shanghai')::date FROM hy_finance_events),
  'selected_totals',(SELECT json_build_object('credits',coalesce(sum(credits),0),
-   'cash',coalesce(sum(cash) FILTER(WHERE currency='CNY'),0),'pending',count(*) FILTER(WHERE pending)) FROM selected),
- 'groups',coalesce((SELECT json_agg(x) FROM (SELECT kind,count(*) n,sum(credits) credits,sum(bonus) bonus FROM period GROUP BY kind ORDER BY n DESC)x),'[]'),
+   'cash',coalesce(sum(cash) FILTER(WHERE currency='CNY'),0),'pending',count(*) FILTER(WHERE cash_pending)) FROM selected),
+	'groups',coalesce((SELECT json_agg(x) FROM (SELECT kind,count(*) n,sum(credits) credits,sum(bonus) bonus FROM period
+	 WHERE user_role='user' OR (user_role='' AND kind IN ('expense','refund','failed','alert','daily'))
+	 GROUP BY kind ORDER BY n DESC)x),'[]'),
  'cashflow',coalesce((SELECT json_agg(x) FROM (SELECT kind,currency,count(*) n,sum(cash) cash FROM cashflow GROUP BY kind,currency)x),'[]'),
- 'alerts',coalesce((SELECT json_agg(x) FROM (SELECT id,kind,occurred,credits,ref,user_id,channel,CASE WHEN kind IN ('daily','alert') THEN note END AS summary FROM period WHERE kind IN ('daily','alert','failed','refund') OR pending OR credits>=(SELECT threshold FROM hy_finance_settings) ORDER BY occurred DESC LIMIT 80)x),'[]'),
+	'alerts',coalesce((SELECT json_agg(x) FROM (SELECT id,kind,occurred,credits,ref,user_id,channel,CASE WHEN kind IN ('daily','alert') THEN note END AS summary FROM period WHERE kind IN ('daily','alert','failed','refund') OR cash_pending OR (user_role='user' AND credits>=(SELECT threshold FROM hy_finance_settings)) ORDER BY occurred DESC LIMIT 80)x),'[]'),
  'audit',coalesce((SELECT json_agg(x) FROM (SELECT actor,action,detail,created_at FROM hy_finance_audit,bounds WHERE created_at>=lo AND created_at<hi ORDER BY id DESC LIMIT 100)x),'[]'),
  'rates',(SELECT json_build_object('credit',credit_cny,'cost',cost_cny) FROM hy_finance_settings)
 )`
@@ -280,9 +289,9 @@ func (f *financeConsole) write(c *gin.Context, op string) {
 		for _, i := range r.Items {
 			var id int64
 			err = tx.QueryRowContext(ctx, `INSERT INTO hy_finance_confirmations(event_id,actor,amount,paid_at,reason,previous)
-   SELECT id,$2,CASE WHEN $7 THEN credits ELSE nullif($3,'')::numeric END,$4::date::timestamp AT TIME ZONE 'Asia/Shanghai',$5,$6
-   FROM hy_finance_book WHERE id=$1 AND kind IN ('redeem','admin') AND credits>0 AND revision=$6
-    AND (NOT $7 OR (pending AND kind='redeem' AND credits=round(credits,2))) ON CONFLICT DO NOTHING RETURNING id`, i.ID, actor, r.Amount, r.Day, r.Reason, i.Revision, op == "batch").Scan(&id)
+   SELECT b.id,$2,CASE WHEN $7 THEN b.credits ELSE nullif($3,'')::numeric END,$4::date::timestamp AT TIME ZONE 'Asia/Shanghai',$5,$6
+   FROM hy_finance_book b JOIN users u ON u.id=b.user_id WHERE b.id=$1 AND b.kind IN ('redeem','admin') AND b.credits>0 AND b.revision=$6 AND u.role='user'
+    AND (NOT $7 OR (b.pending AND NOT b.historic AND b.kind='redeem' AND b.credits=round(b.credits,2))) ON CONFLICT DO NOTHING RETURNING id`, i.ID, actor, r.Amount, r.Day, r.Reason, i.Revision, op == "batch").Scan(&id)
 			if err != nil {
 				response.Error(c, 409, "Entry changed or already settled. Refresh before retrying.")
 				return

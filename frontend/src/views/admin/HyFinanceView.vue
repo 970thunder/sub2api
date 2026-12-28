@@ -23,6 +23,7 @@ interface EventRow {
   reason?: string
   ref?: number
   pending: boolean
+  cash_pending: boolean
   delivery?: string
 }
 interface Month {
@@ -51,6 +52,8 @@ interface Book {
   estimated: number
   pending: number
   unconfirmed: number
+  legacy_unclassified: number
+  legacy_unclassified_count: number
   refund_unknown: number
   series: { day: string; net: number; issued: number }[]
   groups: { kind: string; n: number; credits: number; bonus: number }[]
@@ -192,7 +195,7 @@ const margin = computed(() => {
 })
 const selectedRows = computed(
   () =>
-    book.value?.rows.filter((x) => selected.value.includes(x.id) && x.kind === 'redeem' && x.pending) || [],
+    book.value?.rows.filter((x) => selected.value.includes(x.id) && x.kind === 'redeem' && x.cash_pending) || [],
 )
 const writeable = (r: EventRow) => r.pending || r.revision > 0 || (r.kind === 'admin' && r.credits > 0)
 let seq = 0
@@ -470,13 +473,16 @@ function csv() {
               <p>含赠送和返利</p>
             </section>
             <section>
-              <small>待核额度 · {{ book.unconfirmed }} 笔</small><strong>{{ num(book.pending) }}</strong
+              <small>待核收款额度 · {{ book.unconfirmed }} 笔</small><strong>{{ num(book.pending) }}</strong
               ><button @click="filter('pending')">去核对 →</button>
             </section>
           </div>
           <div class="warn">
-            未核兑换码面额参考 <b>{{ money(book.estimated) }}</b
-            >，可能含测试和赠送，仅核实后计入收款。管理员加款单独核对。<span v-if="book.refund_unknown"
+            待核额度仅统计可核对的用户兑换和明确现金加款。未核兑换码面额参考 <b>{{ money(book.estimated) }}</b
+            >，不等同于已收现金。<details v-if="book.legacy_unclassified_count" class="legacy-note">
+              <summary>另有 {{ book.legacy_unclassified_count }} 笔历史额度未分类，不计入待收款</summary>
+              <p>共 {{ num(book.legacy_unclassified) }} 额度，含管理员账户旧额度及没有可核实现金凭据的历史调额/兑换记录。需要时可在账本逐笔查看，不作为应收现金。</p>
+            </details>管理员加款按实际渠道和凭据单独核对。<span v-if="book.refund_unknown"
               >另有 {{ book.refund_unknown }} 笔退款缺实付数据。</span
             >
           </div>
@@ -579,12 +585,14 @@ function csv() {
             <div>
               <label class="tools"
                 ><input
-                  v-if="x.pending && x.kind === 'redeem'"
+                  v-if="x.cash_pending && x.kind === 'redeem'"
                   v-model="selected"
                   type="checkbox"
                   :value="x.id"
                 /><b>{{ kinds[x.kind] }} #{{ x.id }}</b
-                ><small class="badge" v-if="x.pending">待核</small
+                ><small class="badge" v-if="x.cash_pending">待核收款</small
+                ><small class="badge" v-else-if="x.pending && x.historic">历史未分类</small
+                ><small class="badge" v-else-if="x.pending">未分类</small
                 ><small class="badge" v-else-if="x.revision">已核对</small
                 ><small v-else-if="x.historic">历史</small
                 ><small v-if="x.delivery">{{ states[x.delivery] }}</small></label
@@ -603,7 +611,7 @@ function csv() {
             <div>
               <b>{{ x.credits > 0 ? '+' : '' }}{{ num(x.credits) }} 额度</b>
               <p>
-                {{ x.cash != null ? x.currency + ' ' + num(x.cash) : x.pending ? '待核实' : '未登记现金' }}
+                {{ x.cash != null ? x.currency + ' ' + num(x.cash) : x.cash_pending ? '待核实' : '未登记现金' }}
               </p>
             </div>
             <button v-if="writeable(x)" @click="open(x.cash != null ? '更正' : '核对', x)">

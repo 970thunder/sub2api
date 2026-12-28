@@ -97,6 +97,8 @@ func TestFinancePostgres(t *testing.T) {
 	exec(string(migration))
 	require.Equal(t, "3", val("select count(*) from hy_finance_events"))
 	require.Equal(t, "0", val("select count(*) from hy_finance_outbox"))
+	exec(`insert into redeem_codes(id,used_by,code,type,status,value,used_at) values(17,1,'admin-large','balance','used',100000,now())`)
+	require.Equal(t, "1", val("select count(*) from hy_finance_book where ref=17 and kind='redeem' and pending"))
 	f := &financeConsole{db: db, secrets: finCipher{}}
 	call := func(method, path, payload string, want int) map[string]any {
 		t.Helper()
@@ -123,7 +125,7 @@ func TestFinancePostgres(t *testing.T) {
 	require.Equal(t, true, settings["configured"])
 	_, hasDevices := settings["devices"]
 	require.False(t, hasDevices)
-	exec(`BEGIN;insert into redeem_codes(id,used_by,code,type,status,value,used_at) values(14,2,'rolled','balance','used',20,now());ROLLBACK;`)
+	exec(`BEGIN;insert into redeem_codes(id,used_by,code,type,status,value,used_at) values(14,2,'rolled','balance','used',20,now()),(17,1,'admin-large','balance','used',100000,now());ROLLBACK;`)
 	require.Equal(t, "0", val("select count(*) from hy_finance_outbox"))
 	exec(`insert into payment_orders(id,user_id,amount,pay_amount,bonus_amount,recharge_code,payment_type,order_type,paid_at,status) values(2,2,21,20,1,'p2','aipay','balance',now(),'RECHARGING');
  insert into redeem_codes(id,used_by,code,type,status,value,used_at) values(15,2,'p2','balance','used',21,now()),(16,2,'external','balance','used',50,now());
@@ -145,15 +147,21 @@ func TestFinancePostgres(t *testing.T) {
 	exec(financeDaily)
 	b := call("GET", "book", "", 200)
 	require.EqualValues(t, 26, b["net"])
-	require.EqualValues(t, 78, b["pending"])
-	require.EqualValues(t, 70, b["estimated"])
-	require.EqualValues(t, 111, b["issued"])
+	require.EqualValues(t, 50, b["pending"])
+	require.EqualValues(t, 50, b["estimated"])
+	require.EqualValues(t, 1, b["unconfirmed"])
+	require.EqualValues(t, 28, b["legacy_unclassified"])
+	require.EqualValues(t, 2, b["legacy_unclassified_count"])
+	require.EqualValues(t, 111, b["issued"]) // Admin-account credits never enter customer issuance or receivables.
+	adminRow := val("select id from hy_finance_events where source='code:17'")
+	call("POST", "confirm", `{"id":`+adminRow+`,"day":"`+time.Now().In(userAnalyticsZone).Format(time.DateOnly)+`","reason":"should reject","amount":"100000"}`, 409)
 	date := time.Now().In(userAnalyticsZone).Format(time.DateOnly)
 	item := val("select id from hy_finance_events where source='code:16'")
 	single := "{\"id\":" + item + ",\"day\":\"" + date + "\",\"reason\":\"manual\",\"amount\":\"46.75\"}"
 	call("POST", "confirm", single, 200)
 	call("POST", "confirm", single, 409)
-	batch := "{\"items\":[{\"id\":" + val("select id from hy_finance_events where source='code:12'") + "}],\"day\":\"" + date + "\",\"reason\":\"batch\"}"
+	exec(`insert into redeem_codes(id,used_by,code,type,status,value,used_at) values(18,2,'current-batch','balance','used',20,now())`)
+	batch := "{\"items\":[{\"id\":" + val("select id from hy_finance_events where source='code:18'") + "}],\"day\":\"" + date + "\",\"reason\":\"batch\"}"
 	call("POST", "batch", batch, 200)
 	call("POST", "batch", batch, 409)
 	expense := `{"amount":"5.75","channel":"fee","label":"0123456789abcdef","reason":"fee","day":"` + date + `"}`

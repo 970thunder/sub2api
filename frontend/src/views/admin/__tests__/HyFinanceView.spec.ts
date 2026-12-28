@@ -9,7 +9,7 @@ vi.mock('@/stores/app', () => ({ useAppStore: () => ({}) }))
 
 const book = {
   net: 310, received: 320, refunds: 10, expenses: 0, issued: 300, pending: 0,
-  estimated: 0, unconfirmed: 0, series: [], groups: [], foreign: [], total: 51,
+  estimated: 0, unconfirmed: 0, legacy_unclassified: 0, legacy_unclassified_count: 0, series: [], groups: [], foreign: [], total: 51,
   rows: [], rates: { credit: 1, cost: 1 }, cashflow: [{ kind: 'redeem', n: 51, cash: 320, currency: 'CNY' }],
   selected_totals: { cash: 320, credits: 300, pending: 0 },
   monthly: [{ month: '2024-02', first_day: '2024-02-01', last_day: '2024-02-29',
@@ -59,6 +59,18 @@ describe('HyFinanceView', () => {
     await wrapper.get('form.filters').trigger('submit')
     await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toContain('管理员登录')
+  })
+
+  it('keeps unclassified legacy credits separate from cash awaiting review', async () => {
+    get.mockResolvedValueOnce({ data: {
+      ...book, pending: 0, unconfirmed: 0, estimated: 0,
+      legacy_unclassified: 103695.93, legacy_unclassified_count: 104,
+    } })
+    const wrapper = await render()
+    expect(wrapper.text()).toContain('待核收款额度 · 0 笔')
+    expect(wrapper.text()).toContain('104 笔历史额度未分类，不计入待收款')
+    expect(wrapper.find('details').element.open).toBe(false)
+    expect(wrapper.text()).toContain('103,695.93')
   })
 
   it('never shows a full period margin for incomplete cost history', async () => {
