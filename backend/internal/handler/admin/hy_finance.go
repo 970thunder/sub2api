@@ -56,18 +56,35 @@ WITH bounds AS (
  SELECT b.* FROM hy_finance_book b,bounds WHERE occurred>=lo AND occurred<hi
 ), cashflow AS MATERIALIZED (
  SELECT b.* FROM hy_finance_book b,bounds WHERE paid_at>=lo AND paid_at<hi AND cash IS NOT NULL
-), selected AS (
- SELECT * FROM period WHERE ($3='' OR kind=$3 OR ($3='pending' AND pending)) AND ($4::bigint=0 OR user_id=$4)
+), entries AS (
+ SELECT b.*, occurred AS sort_time FROM period b WHERE NOT $6::boolean
+ UNION ALL SELECT b.*, paid_at AS sort_time FROM cashflow b WHERE $6
+), selected AS MATERIALIZED (
+ SELECT * FROM entries WHERE ($3='' OR kind=$3 OR ($3='pending' AND pending)) AND ($4::bigint=0 OR user_id=$4)
 ), page AS (
  SELECT id,kind,user_id,actor,occurred,credits,before_balance,after_balance,bonus,cash,currency,channel,paid_at,ref,
   historic,revision,pending,confirmed_by,note,reason,
   (SELECT state FROM hy_finance_outbox o WHERE o.event_id=selected.id) delivery
- FROM selected ORDER BY occurred DESC,id DESC LIMIT 50 OFFSET $5
+ FROM selected ORDER BY sort_time DESC,id DESC LIMIT 50 OFFSET $5
 ), daily AS (
  SELECT (occurred AT TIME ZONE 'Asia/Shanghai')::date AS day, sum(greatest(credits,0)) issued,
-  sum(credits) FILTER(WHERE pending AND kind='redeem') estimate FROM period GROUP BY 1
+  count(*) events FROM period GROUP BY 1
 ), receipts AS (
- SELECT (paid_at AT TIME ZONE 'Asia/Shanghai')::date AS day,sum(cash) amount FROM cashflow WHERE currency='CNY' GROUP BY 1
+ SELECT (paid_at AT TIME ZONE 'Asia/Shanghai')::date AS day,sum(cash) amount,
+  sum(cash) FILTER (WHERE cash>0) received, -sum(cash) FILTER (WHERE cash<0) outgoing,
+  sum(cash) FILTER (WHERE kind='redeem') redeemed,
+  sum(cash) FILTER (WHERE kind='online') online,
+  count(*) payments FROM cashflow WHERE currency='CNY' GROUP BY 1
+), calendar AS (
+ SELECT d::date AS day,coalesce(issued,0) issued,coalesce(events,0) events,
+  coalesce(amount,0) net,coalesce(received,0) received,coalesce(outgoing,0) outgoing,
+  coalesce(redeemed,0) redeemed,coalesce(online,0) online,coalesce(payments,0) payments
+ FROM generate_series($1::date::timestamp,$2::date::timestamp,interval '1 day') d
+ LEFT JOIN daily ON daily.day=d::date LEFT JOIN receipts ON receipts.day=d::date
+), monthly AS (
+ SELECT to_char(day,'YYYY-MM') AS month,min(day) AS first_day,max(day) AS last_day,
+  sum(received) received,sum(outgoing) outgoing,sum(net) net,sum(redeemed) redeemed,sum(online) online,
+  sum(issued) issued,sum(events) events,sum(payments) payments FROM calendar GROUP BY 1
 )
 SELECT json_build_object(
  'as_of',now(),'from',$1::date,'to',$2::date,
@@ -83,7 +100,11 @@ SELECT json_build_object(
  'expenses',coalesce((SELECT -sum(cash) FROM cashflow WHERE currency='CNY' AND kind='expense'),0),
  'net',coalesce((SELECT sum(cash) FROM cashflow WHERE currency='CNY'),0),
  'foreign',coalesce((SELECT json_agg(x) FROM (SELECT currency,sum(cash) amount FROM cashflow WHERE currency<>'CNY' GROUP BY 1)x),'[]'),
- 'series',(SELECT json_agg(json_build_object('day',d::date,'issued',coalesce(issued,0),'net',coalesce(amount,0)) ORDER BY d) FROM generate_series($1::date::timestamp,$2::date::timestamp,interval '1 day') d LEFT JOIN daily ON daily.day=d::date LEFT JOIN receipts ON receipts.day=d::date),
+ 'series',(SELECT json_agg(json_build_object('day',day,'issued',issued,'net',net) ORDER BY day) FROM calendar),
+ 'monthly',(SELECT json_agg(monthly ORDER BY month) FROM monthly),
+ 'first_event',(SELECT (min(occurred) AT TIME ZONE 'Asia/Shanghai')::date FROM hy_finance_events),
+ 'selected_totals',(SELECT json_build_object('credits',coalesce(sum(credits),0),
+   'cash',coalesce(sum(cash) FILTER(WHERE currency='CNY'),0),'pending',count(*) FILTER(WHERE pending)) FROM selected),
  'groups',coalesce((SELECT json_agg(x) FROM (SELECT kind,count(*) n,sum(credits) credits,sum(bonus) bonus FROM period GROUP BY kind ORDER BY n DESC)x),'[]'),
  'cashflow',coalesce((SELECT json_agg(x) FROM (SELECT kind,currency,count(*) n,sum(cash) cash FROM cashflow GROUP BY kind,currency)x),'[]'),
  'alerts',coalesce((SELECT json_agg(x) FROM (SELECT id,kind,occurred,credits,ref,user_id,channel,CASE WHEN kind IN ('daily','alert') THEN note END AS summary FROM period WHERE kind IN ('daily','alert','failed','refund') OR pending OR credits>=(SELECT threshold FROM hy_finance_settings) ORDER BY occurred DESC LIMIT 80)x),'[]'),
@@ -92,20 +113,29 @@ SELECT json_build_object(
 )`
 
 func (f *financeConsole) book(c *gin.Context) {
-	start, end, ok := upstreamPeriod(c, time.Now())
+	start, end, ok := dashboardPeriod(c, time.Now(), 366)
+	if !ok {
+		response.BadRequest(c, "Invalid finance date range (maximum 366 days, through today in Asia/Shanghai)")
+		return
+	}
+	basis := c.DefaultQuery("basis", "occurred")
 	page, err := strconv.Atoi(c.DefaultQuery("page", "1"))
 	uid, e := strconv.ParseInt(c.DefaultQuery("user", "0"), 10, 64)
-	if !ok || err != nil || e != nil || uid < 0 || page < 1 || page > 100000 || len(c.Query("kind")) > 24 {
+	if (basis != "paid" && basis != "occurred") || err != nil || e != nil || uid < 0 || page < 1 || page > 100000 || len(c.Query("kind")) > 24 {
 		response.BadRequest(c, "Invalid date or filter")
 		return
 	}
-	ctx, cancel := context.WithTimeout(c.Request.Context(), 12*time.Second)
+	timeout := 12 * time.Second
+	if c.Query("view") == "cost" {
+		timeout = 25 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(c.Request.Context(), timeout)
 	defer cancel()
 	var raw json.RawMessage
 	if c.Query("view") == "cost" {
 		raw, err = f.costSummary(ctx, start, end)
 	} else {
-		err = f.db.QueryRowContext(ctx, financeQuery, start, end, c.Query("kind"), uid, 50*(page-1)).Scan(&raw)
+		err = f.db.QueryRowContext(ctx, financeQuery, start, end, c.Query("kind"), uid, 50*(page-1), basis == "paid").Scan(&raw)
 	}
 	if err != nil {
 		response.Error(c, 503, "Finance report unavailable")
@@ -123,16 +153,56 @@ func (f *financeConsole) costSummary(ctx context.Context, start, end string) (js
 	}
 	financeCostCache.mu.Unlock()
 	entry, _, err := financeCostCache.GetOrLoad(start+"/"+end, func() (any, error) {
-		raw, e := f.dashboard.UpstreamCosts(ctx, start, end)
+		// Bound each cold scan, never sum truncated detail pages. Work backwards
+		// so an annual request can skip dates before the first retained log.
+		last, err := time.Parse(time.DateOnly, end)
+		if err != nil {
+			return nil, err
+		}
+		var chunks []json.RawMessage
+		for last.Format(time.DateOnly) >= start {
+			first := last.AddDate(0, 0, -13)
+			raw, e := f.dashboard.UpstreamCosts(ctx, max(start, first.Format(time.DateOnly)), last.Format(time.DateOnly))
+			if e != nil {
+				return nil, e
+			}
+			var meta struct {
+				Since    string
+				Overflow bool
+			}
+			if e = json.Unmarshal(raw, &meta); e != nil {
+				return nil, e
+			}
+			if meta.Overflow {
+				return json.RawMessage(`{"overflow":true,"rows":[]}`), nil
+			}
+			var chunk json.RawMessage
+			e = f.db.QueryRowContext(ctx, `
+ WITH input AS (SELECT * FROM json_to_recordset($1::json->'rows') x(host text,scope text,model text,matched numeric,cost numeric,unchecked bigint,requests bigint,kind text)),
+ totals AS (SELECT host,model,sum(matched) charged,sum(cost) cost,sum(unchecked) unchecked,sum(requests) FILTER(WHERE kind<>'token') fixed FROM input WHERE scope='wallet' GROUP BY 1,2)
+ SELECT json_build_object('since',$1::json->'since','rows',coalesce(json_agg(totals),'[]')) FROM totals`, string(raw)).Scan(&chunk)
+			if e != nil {
+				return nil, e
+			}
+			chunks = append(chunks, chunk)
+			if meta.Since == "" || meta.Since >= first.Format(time.DateOnly) {
+				break
+			}
+			last = first.AddDate(0, 0, -1)
+		}
+		data, e := json.Marshal(chunks)
 		if e != nil {
 			return nil, e
 		}
 		var out json.RawMessage
 		e = f.db.QueryRowContext(ctx, `
- WITH input AS (SELECT * FROM json_to_recordset($1::json->'rows') x(host text,scope text,model text,matched numeric,cost numeric,unchecked bigint,requests bigint,kind text)),
- totals AS (SELECT host,model,sum(matched) charged,sum(cost) cost,sum(requests) requests,sum(unchecked) unchecked,sum(requests) FILTER(WHERE kind<>'token') fixed FROM input WHERE scope='wallet' GROUP BY 1,2)
- SELECT json_build_object('overflow',$1::json->'overflow','since',$1::json->'since','charged',sum(charged),'cost',sum(cost),'unchecked',sum(unchecked),'fixed',sum(fixed),
- 'rows',coalesce((SELECT json_agg(x) FROM (SELECT * FROM totals ORDER BY cost DESC LIMIT 200)x),'[]')) FROM totals`, string(raw)).Scan(&out)
+ WITH totals AS (
+ SELECT host,model,sum(charged) charged,sum(cost) cost,sum(unchecked) unchecked,sum(fixed) fixed
+ FROM json_array_elements($1::json) chunk CROSS JOIN LATERAL json_to_recordset(chunk->'rows')
+ x(host text,model text,charged numeric,cost numeric,unchecked bigint,fixed bigint)
+ GROUP BY 1,2)
+ SELECT json_build_object('overflow',false,'since',$1::json->0->'since','charged',sum(charged),'cost',sum(cost),'unchecked',sum(unchecked),'fixed',sum(fixed),
+ 'rows',coalesce((SELECT json_agg(x) FROM (SELECT * FROM totals ORDER BY cost DESC,host,model LIMIT 200)x),'[]')) FROM totals`, string(data)).Scan(&out)
 		return out, e
 	})
 	if err != nil {

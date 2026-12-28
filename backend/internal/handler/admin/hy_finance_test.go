@@ -42,7 +42,7 @@ func TestFinanceRouteRegistrationAndSession(t *testing.T) {
 type fakeCostRepo struct{ service.UsageLogRepository }
 
 func (fakeCostRepo) UpstreamCosts(context.Context, string, string) (json.RawMessage, error) {
-	return json.RawMessage(`{"overflow":false,"rows":[{"host":"example.test","model":"check","scope":"wallet","source":"snapshot","kind":"token","matched":"3.5","cost":"4","requests":1,"unchecked":0}]}`), nil
+	return json.RawMessage(`{"since":"2024-12-13","overflow":false,"rows":[{"host":"example.test","model":"check","scope":"wallet","source":"snapshot","kind":"token","matched":"3.5","cost":"4","requests":1,"unchecked":0}]}`), nil
 }
 
 type finCipher struct{}
@@ -53,6 +53,25 @@ func (finCipher) Decrypt(s string) (string, error) { return strings.TrimPrefix(s
 type finTransport func(*http.Request) (*http.Response, error)
 
 func (f finTransport) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
+
+func TestFinanceDates(t *testing.T) {
+	now := time.Date(2025, 1, 1, 16, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		from, to string
+		valid    bool
+	}{
+		{"2024-01-01", "2024-12-31", true}, {"2023-12-31", "2024-12-31", false},
+		{"2024-12-01", "2025-01-02", true}, {"2024-02-30", "2024-03-01", false},
+		{"2025-01-02", "2025-01-01", false}, {"2025-01-02", "2025-01-03", false},
+	} {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest("GET", "/?start_date="+tc.from+"&end_date="+tc.to, nil)
+		_, _, ok := dashboardPeriod(c, now, 366)
+		require.Equal(t, tc.valid, ok, tc.from)
+		_, _, ok = upstreamPeriod(c, now)
+		require.False(t, ok)
+	}
+}
 
 func TestFinancePostgres(t *testing.T) {
 	dsn := os.Getenv("HY_FINANCE_TEST_DSN")
@@ -116,6 +135,9 @@ func TestFinancePostgres(t *testing.T) {
 	exec(financeChecks)
 	f.dashboard = service.NewDashboardService(fakeCostRepo{}, nil, nil, nil)
 	require.EqualValues(t, 4, call("GET", "book?view=cost", "", 200)["cost"])
+	longCost := call("GET", "book?view=cost&start_date=2024-01-01&end_date=2024-12-31", "", 200)
+	require.EqualValues(t, 8, longCost["cost"])
+	require.Len(t, longCost["rows"], 1)
 	exec("UPDATE hy_finance_settings SET credit_cny=1,cost_cny=1")
 	require.NoError(t, f.checkCost(context.Background(), "2026-01-02"))
 	require.NoError(t, f.checkCost(context.Background(), "2026-01-02"))
@@ -138,6 +160,32 @@ func TestFinancePostgres(t *testing.T) {
 	call("POST", "expense", expense, 200)
 	call("POST", "expense", expense, 409)
 	require.EqualValues(t, 87, call("GET", "book", "", 200)["net"])
+	// The payment and redemption may belong to different years. A second
+	// page must not change the annual totals, even in a leap year.
+	exec(`INSERT INTO hy_finance_events(source,kind,occurred,paid_at,user_id,credits,cash,historic)
+ SELECT 'annual:'||n,'redeem','2024-12-31 16:00Z','2024-02-29 15:59:59Z',2,1,0.11,true FROM generate_series(1,51)n;
+ INSERT INTO hy_finance_events(source,kind,occurred,paid_at,user_id,credits,cash,currency,historic) VALUES
+ ('annual:foreign','online','2024-01-01 00:00+08','2024-01-01 00:00+08',2,9,9,'USD',true),
+ ('annual:refund','refund','2024-04-01 00:00+08','2024-04-01 00:00+08',3,-1,-1,'CNY',true),
+ ('annual:outside','online','2023-12-31 15:59:59Z','2023-12-31 15:59:59Z',2,3,3,'CNY',true)`)
+	annual := "book?start_date=2024-01-01&end_date=2024-12-31"
+	b = call("GET", annual, "", 200)
+	require.Len(t, b["series"], 366)
+	require.Len(t, b["monthly"], 12)
+	require.EqualValues(t, 2, b["total"])
+	require.EqualValues(t, 9, b["issued"])
+	require.EqualValues(t, 5.61, b["received"])
+	require.EqualValues(t, 4.61, b["net"])
+	feb := b["monthly"].([]any)[1].(map[string]any)
+	require.EqualValues(t, 5.61, feb["redeemed"])
+	require.Equal(t, "2024-02-29", feb["last_day"])
+	b = call("GET", annual+"&basis=paid&kind=redeem&user=2&page=2", "", 200)
+	require.Len(t, b["rows"], 1)
+	require.EqualValues(t, 51, b["total"])
+	require.EqualValues(t, 5.61, b["selected_totals"].(map[string]any)["cash"])
+	require.EqualValues(t, 4.61, b["net"])
+	call("GET", annual+"&basis=other", "", 400)
+	call("GET", "book?start_date=2023-12-31&end_date=2024-12-31", "", 400)
 	attempts := 0
 	f.http = &http.Client{Transport: finTransport(func(r *http.Request) (*http.Response, error) {
 		require.Equal(t, "open.feishu.cn", r.URL.Host)

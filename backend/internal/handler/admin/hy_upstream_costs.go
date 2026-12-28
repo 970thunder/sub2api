@@ -10,10 +10,14 @@ import (
 var upstreamCostCache = newSnapshotCache(time.Minute)
 
 func upstreamPeriod(c *gin.Context, now time.Time) (string, string, bool) {
+	return dashboardPeriod(c, now, 31)
+}
+
+func dashboardPeriod(c *gin.Context, now time.Time, maxDays int) (string, string, bool) {
 	today := now.In(userAnalyticsZone).Format(time.DateOnly)
 	start, err := time.Parse(time.DateOnly, c.DefaultQuery("start_date", today))
 	end, errEnd := time.Parse(time.DateOnly, c.DefaultQuery("end_date", today))
-	if err != nil || errEnd != nil || start.After(end) || end.Sub(start) > 30*24*time.Hour || start.Year() < 1 || end.Format(time.DateOnly) > today {
+	if err != nil || errEnd != nil || start.After(end) || end.Sub(start) >= time.Duration(maxDays)*24*time.Hour || start.Year() < 1 || end.Format(time.DateOnly) > today {
 		return "", "", false
 	}
 	return start.Format(time.DateOnly), end.Format(time.DateOnly), true
