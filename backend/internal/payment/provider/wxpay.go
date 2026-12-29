@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/payment"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
@@ -207,6 +208,7 @@ func (w *Wxpay) prepayJSAPI(ctx context.Context, c *core.Client, req payment.Cre
 	cur := wxpayCurrency
 	appID := ResolveWxpayJSAPIAppID(w.config)
 	prepayReq := jsapi.PrepayRequest{
+		TimeExpire:  couponTimeExpire(req.TimeExpire),
 		Appid:       core.String(appID),
 		Mchid:       core.String(w.config["mchId"]),
 		Description: core.String(req.Subject),
@@ -240,7 +242,8 @@ func (w *Wxpay) prepayNative(ctx context.Context, c *core.Client, req payment.Cr
 	svc := native.NativeApiService{Client: c}
 	cur := wxpayCurrency
 	resp, _, err := wxpayNativePrepay(ctx, svc, native.PrepayRequest{
-		Appid: core.String(w.config["appId"]), Mchid: core.String(w.config["mchId"]),
+		TimeExpire: couponTimeExpire(req.TimeExpire),
+		Appid:      core.String(w.config["appId"]), Mchid: core.String(w.config["mchId"]),
 		Description: core.String(req.Subject), OutTradeNo: core.String(req.OrderID),
 		NotifyUrl: core.String(notifyURL),
 		Amount:    &native.Amount{Total: core.Int64(totalFen), Currency: &cur},
@@ -259,7 +262,8 @@ func (w *Wxpay) prepayH5(ctx context.Context, c *core.Client, req payment.Create
 	svc := h5.H5ApiService{Client: c}
 	cur := wxpayCurrency
 	resp, _, err := wxpayH5Prepay(ctx, svc, h5.PrepayRequest{
-		Appid: core.String(w.config["appId"]), Mchid: core.String(w.config["mchId"]),
+		TimeExpire: couponTimeExpire(req.TimeExpire),
+		Appid:      core.String(w.config["appId"]), Mchid: core.String(w.config["mchId"]),
 		Description: core.String(req.Subject), OutTradeNo: core.String(req.OrderID),
 		NotifyUrl: core.String(notifyURL),
 		Amount:    &h5.Amount{Total: core.Int64(totalFen), Currency: &cur},
@@ -369,6 +373,9 @@ func buildWxpayTransactionMetadata(tx *payments.Transaction) map[string]string {
 	}
 
 	metadata := map[string]string{}
+	if tx.SuccessTime != nil {
+		metadata["ny_paid_at"] = *tx.SuccessTime
+	}
 	if appID := wxSV(tx.Appid); appID != "" {
 		metadata[wxpayMetadataAppID] = appID
 	}
@@ -566,3 +573,11 @@ var (
 	_ payment.Provider           = (*Wxpay)(nil)
 	_ payment.CancelableProvider = (*Wxpay)(nil)
 )
+
+func couponTimeExpire(raw string) *time.Time {
+	t, e := time.ParseInLocation("2006-01-02 15:04:05", raw, time.FixedZone("CST", 8*3600))
+	if e != nil {
+		return nil
+	}
+	return &t
+}

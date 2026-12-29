@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, shallowMount } from '@vue/test-utils'
+import {useNewYear} from '@/stores/newYear'
 import PaymentView from '../PaymentView.vue'
 import { PAYMENT_RECOVERY_STORAGE_KEY } from '@/components/payment/paymentFlow'
 import { formatPaymentAmount } from '@/components/payment/currency'
@@ -375,6 +376,28 @@ describe('PaymentView subscription plan grid', () => {
 })
 
 describe('PaymentView recharge rate preview', () => {
+  it('replaces the tier only after an explicit New Year coupon selection', async () => {
+    routeState.path='/purchase'
+    routeState.query={}
+    const store=useNewYear()
+    const loader=vi.spyOn(store,'loadCoupons').mockResolvedValue(undefined)
+    store.now=Date.parse('2027-01-02T00:00Z')
+    store.info={state:'published',opens:'2027-01-01T00:00Z',coupon_end:'2027-01-13T00:00Z',closes:'2027-01-16T00:10Z'} as NonNullable<typeof store.info>
+    store.coupons=[{id:99,rate:10,state:'available',order_id:null,expires_at:'2027-01-13T00:00Z'}]
+    getCheckoutInfo.mockReset().mockResolvedValue(checkoutInfoFixture({recharge_bonus_tiers:[{min_amount:50,bonus_percent:1}]}))
+    const wrapper=shallowMount(PaymentView,{global:{stubs:{AppLayout:{template:'<div><slot /></div>'},Teleport:true,Transition:false}}})
+    try{
+      await flushPromises()
+      wrapper.getComponent(AmountInput).vm.$emit('update:modelValue',50)
+      await flushPromises()
+      const total=()=>wrapper.get('[data-testid="recharge-credited-row"]').text()
+      expect(total()).toContain('50.50')
+      await wrapper.get('#nycoupon').setValue('99')
+      expect(total()).toContain('55.00')
+      await wrapper.get('#nycoupon').setValue('0')
+      expect(total()).toContain('50.50')
+    }finally{wrapper.unmount();store.clear();loader.mockRestore()}
+  })
   it('uses the selected payment method currency in both locale templates', async () => {
     translate.mockClear()
     routeState.path = '/purchase'

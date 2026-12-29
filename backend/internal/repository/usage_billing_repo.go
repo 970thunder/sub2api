@@ -183,6 +183,9 @@ func (r *usageBillingRepository) applyUsageBillingEffects(ctx context.Context, t
 		if err != nil {
 			return err
 		}
+		if err := recordNewYearCharges(ctx, tx, []*service.UsageBillingCommand{cmd}, []int{0}); err != nil {
+			return err
+		}
 		result.NewBalance = &newBalance
 		result.BalanceOverdrafted = !sufficient
 	}

@@ -166,6 +166,15 @@ func (s *PaymentService) confirmPayment(ctx context.Context, oid int64, tradeNo 
 		}
 		return fmt.Errorf("amount mismatch: expected %s, got %s", strconv.FormatFloat(o.PayAmount, 'f', -1, 64), strconv.FormatFloat(paid, 'f', -1, 64))
 	}
+	if raw := metadata["ny_paid_at"]; raw != "" && o.ProviderSnapshot != nil {
+		stamp, e := time.Parse(time.RFC3339, raw)
+		if e != nil {
+			stamp, e = time.ParseInLocation("2006-01-02 15:04:05", raw, time.FixedZone("CST", 8*3600))
+		}
+		if e == nil && !stamp.Before(o.CreatedAt.Add(-time.Minute)) && !stamp.After(time.Now()) {
+			o.ProviderSnapshot["ny_paid_at"] = stamp.UTC().Format(time.RFC3339)
+		}
+	}
 	return s.toPaid(ctx, o, tradeNo, paid, pk)
 }
 
@@ -249,7 +258,11 @@ func (s *PaymentService) toPaid(ctx context.Context, o *dbent.PaymentOrder, trad
 		defer func() { _ = tx.Rollback() }()
 		client = tx.Client()
 	}
-	c, err := client.PaymentOrder.Update().Where(
+	update := client.PaymentOrder.Update()
+	if o.ProviderSnapshot["ny_paid_at"] != nil {
+		update.SetProviderSnapshot(o.ProviderSnapshot)
+	}
+	c, err := update.Where(
 		paymentorder.IDEQ(o.ID),
 		paymentorder.StatusIn(OrderStatusPending, OrderStatusCancelled, OrderStatusExpired),
 	).SetStatus(OrderStatusPaid).SetPayAmount(paid).SetPaymentTradeNo(tradeNo).SetPaidAt(now).ClearFailedAt().ClearFailedReason().Save(ctx)

@@ -201,6 +201,7 @@ import { useResizeObserver } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAdminSettingsStore, useAppStore, useAuthStore, useOnboardingStore } from '@/stores'
+import {useNewYear,eventPath} from '@/stores/newYear'
 import HyIcon from '@/components/user/dashboard/HyIcon.vue'
 import type { paths } from '@/components/user/dashboard/visuals'
 import VersionBadge from '@/components/common/HyVersionBadge.vue'
@@ -261,8 +262,9 @@ const sidebarCollapsed = computed(() => appStore.sidebarCollapsed)
 const mobileOpen = computed(() => appStore.mobileOpen)
 const props = defineProps<{ consoleTheme?: boolean }>()
 const iconColors = ['var(--accent)', 'var(--secondary)', 'var(--extra)', 'var(--aux)']
+const ny = useNewYear()
 const consoleIcons: Partial<Record<string, keyof typeof paths>> = {
-  '/dashboard':'home', '/keys':'key', '/usage':'chart', '/monitor':'signal', '/redeem':'gift',
+  [eventPath]:'gift','/coupons':'gift','/dashboard':'home', '/keys':'key', '/usage':'chart', '/monitor':'signal', '/redeem':'gift',
   '/profile':'user', '/purchase':'wallet', '/orders':'dollar', '/available-channels':'stack',
   '/subscriptions':'card', '/affiliate':'people', '/batch-image':'image', '/settings/mcp':'connect'
 }
@@ -772,6 +774,10 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
       iconSvg: item.icon_svg,
     })),
   )
+  if(!isAdmin.value && ny.visible){
+    items.splice(1,0,{path:eventPath,label:'元旦活动',icon:GiftIcon})
+    items.push({path:'/coupons',label:'我的优惠券',icon:TicketIcon})
+  }
   return items
 }
 
@@ -809,6 +815,7 @@ const adminNavItems = computed((): NavItem[] => {
   }
   const baseItems: NavItem[] = [
     { path: '/admin/dashboard', label: t('nav.dashboard'), icon: DashboardIcon },
+    {path:'/admin/campaigns',label:'活动管理',icon:GiftIcon},
     { path: '/admin/finance', label: '财务中心', icon: ChartIcon },
     { path: '/admin/ops', label: t('nav.ops'), icon: ChartIcon, featureFlag: flagOpsMonitoring },
     { path: '/admin/users', label: t('nav.users'), icon: UsersIcon, hideInSimpleMode: true },
@@ -1028,6 +1035,9 @@ const accountStart = computed(() => userNavItems.value.findIndex(item =>
 </script>
 
 <style scoped>
+a[href="/events/new-year-2027"] :deep(svg){color:#eb6552;animation:giftSwing 4s ease-in-out infinite}
+@keyframes giftSwing{0%,15%,100%{transform:rotate(0)}5%{transform:rotate(-13deg)}10%{transform:rotate(11deg)}}
+@media(prefers-reduced-motion:reduce){a[href="/events/new-year-2027"] :deep(svg){animation:none}}
 .sidebar-logo {
   flex: 0 0 2.25rem;
   min-width: 2.25rem;

@@ -40,6 +40,7 @@ func RegisterAdminRoutes(
 		registerDashboardRoutes(admin, h)
 		if h.Admin.Dashboard != nil {
 			h.Admin.Dashboard.RegisterFinance(admin)
+			h.Admin.Dashboard.RegisterCampaign(admin, true)
 		}
 
 		// 用户管理

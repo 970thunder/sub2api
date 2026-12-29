@@ -2,6 +2,7 @@ package handler
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/Wei-Shaw/sub2api/internal/handler/dto"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
@@ -53,6 +54,19 @@ func (h *RedeemHandler) Redeem(c *gin.Context) {
 		return
 	}
 
+	if code := strings.ToUpper(strings.TrimSpace(req.Code)); strings.HasPrefix(code, "NY27-") {
+		pos, err := h.redeemService.ClaimNewYear(c.Request.Context(), subject.UserID, code)
+		if err != nil || pos == 0 {
+			response.BadRequest(c, "专属码无效、已领取或已到期")
+			return
+		}
+		if pos <= 5 {
+			response.Success(c, RedeemResponse{Message: "已领取10额度和3张满50赠10%券", Type: "balance", Value: 10})
+		} else {
+			response.Success(c, RedeemResponse{Message: "已领取1张满50赠5%券", Type: "coupon"})
+		}
+		return
+	}
 	result, err := h.redeemService.Redeem(c.Request.Context(), subject.UserID, req.Code)
 	if err != nil {
 		response.ErrorFrom(c, err)

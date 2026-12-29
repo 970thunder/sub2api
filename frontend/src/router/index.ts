@@ -192,6 +192,12 @@ const routes: RouteRecordRaw[] = [
     redirect: '/home'
   },
   {
+    path:'/events/new-year-2027', name:'NewYear2027',component:()=>import('@/views/user/NewYearView.vue'),meta:{requiresAuth:true,title:'新岁启程'}
+  },{
+    path:'/coupons',name:'MyCoupons',component:()=>import('@/views/user/MyCoupons.vue'),meta:{requiresAuth:true,title:'我的优惠券'}
+  },{
+    path:'/admin/campaigns',name:'CampaignManager',component:()=>import('@/views/admin/CampaignManager.vue'),meta:{requiresAuth:true,requiresAdmin:true,title:'活动管理'}
+  },{
     path: '/dashboard',
     name: 'Dashboard',
     component: () => import('@/views/user/DashboardView.vue'),

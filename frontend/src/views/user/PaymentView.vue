@@ -39,6 +39,14 @@
           </div>
           <!-- Top-up Tab -->
           <template v-else-if="activeTab === 'recharge'">
+            <div v-if="availableCoupons.length" class="card space-y-2 p-5">
+              <label for="nycoupon" class="font-semibold">新岁专属券 · 单笔满 ¥50</label>
+              <select id="nycoupon" v-model="couponID" class="input w-full" :disabled="submitting || validAmount<50">
+                <option :value="0">沿用原有阶梯优惠</option>
+                <option v-for="c in availableCoupons" :key="c.id" :value="c.id">使用 {{c.rate}}% 赠额券 · #{{c.id}}</option>
+              </select>
+              <p class="text-sm">{{couponAdvice}}，选券后替代原阶梯，退款不返券。北京时间 1 月 13 日 08:00 截止。</p>
+            </div>
             <!-- Recharge Account Card -->
             <div class="card p-5">
               <p class="text-xs font-medium text-gray-400 dark:text-gray-500">{{ t('payment.rechargeAccount') }}</p>
@@ -297,6 +305,7 @@ import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel, type PeakRateFi
 import type { SubscriptionPlan, CheckoutInfoResponse, CreateOrderResult, OrderType } from '@/types/payment'
 import { formatBalanceRechargeMultiplier, formatRechargeBonusNumber, normalizeRechargeBonusMode, normalizeRechargeBonusTiers, quoteRechargeBonus } from '@/utils/rechargeBonus'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import { useNewYear } from '@/stores/newYear'
 import AmountInput from '@/components/payment/AmountInput.vue'
 import PaymentMethodSelector from '@/components/payment/PaymentMethodSelector.vue'
 import { METHOD_ORDER, getPaymentPopupFeatures, isBuiltInAlipayMethod, isBuiltInWxpayMethod } from '@/components/payment/providerConfig'
@@ -505,6 +514,7 @@ function buildWechatOAuthAuthorizeUrl(
 }
 
 function onPaymentDone() {
+  if(ny.canUse)void ny.loadCoupons().catch(()=>{ny.coupons=[]})
   const wasSubscription = paymentState.value.orderType === 'subscription'
   resetPayment()
   selectedPlan.value = null
@@ -582,8 +592,21 @@ const subscriptionUsdToCnyRate = computed(() => {
   const rate = checkout.value.subscription_usd_to_cny_rate
   return Number.isFinite(rate) && rate > 0 ? rate : 0
 })
-const rechargeBonusTiers = computed(() => normalizeRechargeBonusTiers(checkout.value.recharge_bonus_tiers))
-const rechargeBonusMode = computed(() => normalizeRechargeBonusMode(checkout.value.recharge_bonus_mode))
+const ny = useNewYear()
+const couponID = ref(0)
+const oauthCouponKey = 'ny27-wechat-'+user.value?.id
+const availableCoupons = computed(()=>ny.canUse && selectedCurrency.value==='CNY' ? ny.coupons.filter(c=>c.state==='available').sort((a,b)=>b.rate-a.rate) : [])
+const couponAdvice = computed(()=>{
+  const base=quoteRechargeBonus(normalizeRechargeBonusTiers(checkout.value.recharge_bonus_tiers),Math.max(50,validAmount.value),{mode:normalizeRechargeBonusMode(checkout.value.recharge_bonus_mode),multiplier:balanceRechargeMultiplier.value,currencyDigits:2})
+  const top=availableCoupons.value[0]?.rate??0
+  const extra=base.mode==='discount' ? 100*base.percent/Math.max(0.01,100-base.percent) : base.percent
+  return extra>=top ? '建议保留原有阶梯优惠' : '推荐使用 '+top+'% 专属券'
+})
+const selectedCoupon = computed(()=>validAmount.value>=50 ? availableCoupons.value.find(c=>c.id===couponID.value) : undefined)
+watch(()=>ny.canUse,enabled=>{if(enabled)void ny.loadCoupons().catch(()=>{ny.coupons=[]})},{immediate:true})
+watch(validAmount,v=>{if(v<50)couponID.value=0})
+const rechargeBonusTiers = computed(() => selectedCoupon.value ? [{min_amount:50,bonus_percent:selectedCoupon.value.rate}] : normalizeRechargeBonusTiers(checkout.value.recharge_bonus_tiers))
+const rechargeBonusMode = computed(() => selectedCoupon.value ? 'bonus' : normalizeRechargeBonusMode(checkout.value.recharge_bonus_mode))
 
 // Adaptive grid: center single card, 2-col for 2 plans, 3-col for 3+
 const planGridClass = computed(() => {
@@ -855,6 +878,8 @@ async function createOrder(orderAmount: number, orderType: OrderType, planId?: n
       forceQRCode: !!(checkout.value.alipay_force_qrcode && isBuiltInAlipayMethod(normalizeVisibleMethod(requestType))),
       mobilePrecreateDeepLink: checkout.value.alipay_mobile_precreate_deep_link === true,
     })
+    if(orderType==='balance' && couponID.value && !(selectedCoupon.value || (options.wechatResumeToken && availableCoupons.value.some(c=>c.id===couponID.value)))){errorMessage.value='优惠券已失效，请重新确认充值方案';couponID.value=0;return}
+    if (orderType==='balance' && couponID.value) payload.coupon_id=couponID.value
     if (options.openid) {
       payload.openid = options.openid
     }
@@ -863,6 +888,7 @@ async function createOrder(orderAmount: number, orderType: OrderType, planId?: n
     }
 
     const result = await paymentStore.createOrder(payload) as CreateOrderResult & { resume_token?: string }
+    if(payload.coupon_id && result.order_id){couponID.value=0;void ny.loadCoupons().catch(()=>{ny.coupons=[]})}
     const openWindow = (url: string) => {
       const win = window.open(url, 'paymentPopup', getPaymentPopupFeatures())
       if (!win || win.closed) {
@@ -908,6 +934,8 @@ async function createOrder(orderAmount: number, orderType: OrderType, planId?: n
     })
 
     if (decision.kind === 'wechat_oauth' && decision.oauth?.authorize_url) {
+      if(payload.coupon_id)sessionStorage.setItem(oauthCouponKey,JSON.stringify({id:payload.coupon_id,until:Date.now()+300000}))
+      else sessionStorage.removeItem(oauthCouponKey)
       window.location.href = buildWechatOAuthAuthorizeUrl(decision.oauth.authorize_url, {
         paymentType: visibleMethod,
         orderType,
@@ -1065,6 +1093,7 @@ function shouldFallbackToDesktopQr(err: unknown, paymentMethod: string, attempte
 }
 
 async function attemptMobileQrFallback(err: unknown, context: MobileQrFallbackContext): Promise<boolean> {
+  if (selectedCoupon.value) return false
   if (!shouldFallbackToDesktopQr(err, context.paymentType, context.attempted)) {
     return false
   }
@@ -1150,6 +1179,18 @@ async function resumeWechatPaymentFromQuery() {
 
   await router.replace({ path: route.path, query: stripWechatResumeQuery(route.query) })
 
+  const savedCoupon=sessionStorage.getItem(oauthCouponKey)
+  sessionStorage.removeItem(oauthCouponKey)
+  if(savedCoupon && resume.orderType==='balance'){
+    const pending=JSON.parse(savedCoupon)
+    await ny.refresh()
+    await ny.loadCoupons()
+    if(pending.until<Date.now() || !availableCoupons.value.some(c=>c.id===pending.id)){
+      errorMessage.value='请重新确认专属券和充值金额'
+      return
+    }
+    couponID.value=pending.id
+  }
   if (resume.wechatResumeToken) {
     await createOrder(0, resume.orderType, resume.planId, {
       wechatResumeToken: resume.wechatResumeToken,

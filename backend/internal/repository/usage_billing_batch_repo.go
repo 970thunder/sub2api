@@ -363,6 +363,9 @@ func applyUsageBillingBatchBalance(ctx context.Context, tx *sql.Tx, userID int64
 		return err
 	}
 
+	if err := recordNewYearCharges(ctx, tx, cmds, group.indexes); err != nil {
+		return err
+	}
 	running := newBalance.Add(group.sum)
 	for _, i := range group.indexes {
 		cost := usageBillingAmount(cmds[i].BalanceCost)

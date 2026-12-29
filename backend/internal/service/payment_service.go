@@ -69,6 +69,8 @@ func generateRandomString(n int) string {
 }
 
 type CreateOrderRequest struct {
+	CouponID        int64
+	couponRate      int
 	UserID          int64
 	Amount          float64
 	PaymentType     string

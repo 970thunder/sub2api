@@ -386,6 +386,9 @@ func buildUsageBillingCommand(requestID string, usageLog *UsageLog, p *postUsage
 		cmd.CacheCreationTokens = usageLog.CacheCreationTokens
 		cmd.CacheReadTokens = usageLog.CacheReadTokens
 		cmd.ImageCount = usageLog.ImageCount
+		cmd.CampaignText = usageLog.BillingMode != nil && *usageLog.BillingMode == string(BillingModeToken) &&
+			usageLog.ImageCount == 0 && usageLog.VideoCount == 0 && (usageLog.VideoDurationSeconds == nil || *usageLog.VideoDurationSeconds == 0) &&
+			cmd.InputTokens+cmd.OutputTokens+cmd.CacheCreationTokens+cmd.CacheReadTokens > 0
 		if usageLog.ServiceTier != nil {
 			cmd.ServiceTier = *usageLog.ServiceTier
 		}

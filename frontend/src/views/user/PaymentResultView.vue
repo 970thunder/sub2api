@@ -6,6 +6,7 @@
         <div class="h-8 w-8 animate-spin rounded-full border-4 border-primary-500 border-t-transparent"></div>
       </div>
       <template v-else>
+        <NewYearEntry v-if="isSuccess" success />
         <!-- Status Icon -->
         <div class="text-center">
           <div v-if="isSuccess"
@@ -104,6 +105,7 @@
 import { ref, computed, onBeforeUnmount, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import NewYearEntry from '@/components/user/NewYearEntry.vue'
 import OrderStatusBadge from '@/components/payment/OrderStatusBadge.vue'
 import {
   PAYMENT_RECOVERY_STORAGE_KEY,

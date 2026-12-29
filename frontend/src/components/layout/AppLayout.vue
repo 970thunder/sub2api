@@ -25,6 +25,7 @@
 
       <!-- Main Content -->
       <main class="user-shell-main p-4 md:p-6 lg:p-8">
+        <NewYearEntry v-if="!isAdmin" />
         <slot />
       </main>
     </div>
@@ -43,6 +44,7 @@ import { useAppStore } from '@/stores'
 import { useAuthStore } from '@/stores/auth'
 import { useOnboardingTour } from '@/composables/useOnboardingTour'
 import { useOnboardingStore } from '@/stores/onboarding'
+import NewYearEntry from '@/components/user/NewYearEntry.vue'
 import AppSidebar from './AppSidebar.vue'
 import AppHeader from './AppHeader.vue'
 

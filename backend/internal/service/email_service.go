@@ -202,6 +202,9 @@ func (s *EmailService) SendEmailWithConfig(config *SMTPConfig, to, subject, body
 		return err
 	}
 
+	return s.sendComposed(config, message)
+}
+func (s *EmailService) sendComposed(config *SMTPConfig, message smtpMessage) error {
 	client, err := s.connectSMTP(config)
 	if err != nil {
 		return err

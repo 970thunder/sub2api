@@ -133,11 +133,17 @@ func (s *PaymentService) AdminCancelOrder(ctx context.Context, orderID int64) (s
 
 func (s *PaymentService) cancelCore(ctx context.Context, o *dbent.PaymentOrder, fs, op, ad string) (string, error) {
 	if o.PaymentTradeNo != "" || o.PaymentType != "" {
-		switch s.checkPaid(ctx, o) {
+		result := s.checkPaid(ctx, o)
+		if o.ProviderSnapshot["ny_coupon"] != nil && result == "" {
+			result = checkPaidResultQueryFailed
+		}
+		switch result {
+		case "confirmed_closed":
+			o.ProviderSnapshot["ny_closed"] = true
 		case checkPaidResultAlreadyPaid, checkPaidResultPaidUnfulfilled:
 			return checkPaidResultAlreadyPaid, nil
 		case checkPaidResultQueryFailed:
-			if o.PaymentType == payment.TypeAIPay {
+			if o.PaymentType == payment.TypeAIPay || o.ProviderSnapshot["ny_coupon"] != nil {
 				if fs == OrderStatusExpired {
 					return checkPaidResultQueryFailed, nil
 				}
@@ -148,7 +154,11 @@ func (s *PaymentService) cancelCore(ctx context.Context, o *dbent.PaymentOrder, 
 			}
 		}
 	}
-	c, err := s.entClient.PaymentOrder.Update().Where(paymentorder.IDEQ(o.ID), paymentorder.StatusEQ(OrderStatusPending)).SetStatus(fs).Save(ctx)
+	update := s.entClient.PaymentOrder.Update()
+	if o.ProviderSnapshot["ny_closed"] != nil {
+		update.SetProviderSnapshot(o.ProviderSnapshot)
+	}
+	c, err := update.Where(paymentorder.IDEQ(o.ID), paymentorder.StatusEQ(OrderStatusPending)).SetStatus(fs).Save(ctx)
 	if err != nil {
 		return "", fmt.Errorf("update order status: %w", err)
 	}
@@ -209,8 +219,16 @@ func (s *PaymentService) checkPaidWithOptions(ctx context.Context, o *dbent.Paym
 	if o.PaymentType == payment.TypeAIPay {
 		slog.Info("AI Pay query completed", "orderID", o.ID, "status", resp.Status)
 		if resp.Status == payment.ProviderStatusFailed {
+			if o.ProviderSnapshot["ny_coupon"] != nil && opts.cancelIfUnpaid {
+				return "confirmed_closed"
+			}
 			if !opts.cancelIfUnpaid {
-				changed, updateErr := s.entClient.PaymentOrder.Update().Where(paymentorder.IDEQ(o.ID), paymentorder.StatusEQ(OrderStatusPending)).SetStatus(OrderStatusCancelled).Save(ctx)
+				update := s.entClient.PaymentOrder.Update()
+				if o.ProviderSnapshot["ny_coupon"] != nil {
+					o.ProviderSnapshot["ny_closed"] = true
+					update.SetProviderSnapshot(o.ProviderSnapshot)
+				}
+				changed, updateErr := update.Where(paymentorder.IDEQ(o.ID), paymentorder.StatusEQ(OrderStatusPending)).SetStatus(OrderStatusCancelled).Save(ctx)
 				if updateErr != nil {
 					return checkPaidResultQueryFailed
 				}
@@ -261,6 +279,12 @@ func (s *PaymentService) checkPaidWithOptions(ctx context.Context, o *dbent.Paym
 			}
 			notificationTradeNo = upstreamTradeNo
 		}
+		if resp.PaidAt != "" {
+			if resp.Metadata == nil {
+				resp.Metadata = map[string]string{}
+			}
+			resp.Metadata["ny_paid_at"] = resp.PaidAt
+		}
 		if err := s.HandlePaymentNotification(ctx, &payment.PaymentNotification{TradeNo: notificationTradeNo, OrderID: o.OutTradeNo, Amount: resp.Amount, Status: payment.ProviderStatusSuccess, Metadata: resp.Metadata}, prov.ProviderKey()); err != nil {
 			slog.Error("fulfillment failed during checkPaid", "orderID", o.ID, "error", err)
 			if o.PaymentType == payment.TypeAIPay {
@@ -280,8 +304,18 @@ func (s *PaymentService) checkPaidWithOptions(ctx context.Context, o *dbent.Paym
 	}
 	if cp, ok := prov.(payment.CancelableProvider); ok {
 		finishProviderCall := servertiming.ObserveDependency(ctx, "payment")
-		closeErr := cp.CancelPayment(ctx, queryRef)
+		var closeErr error
+		if closer, ok := prov.(interface {
+			CloseCouponOrder(context.Context, string, time.Time) error
+		}); ok && o.ProviderSnapshot["ny_coupon"] != nil {
+			closeErr = closer.CloseCouponOrder(ctx, queryRef, o.ExpiresAt)
+		} else {
+			closeErr = cp.CancelPayment(ctx, queryRef)
+		}
 		finishProviderCall()
+		if closeErr == nil && o.ProviderSnapshot["ny_coupon"] != nil {
+			return "confirmed_closed"
+		}
 		if closeErr != nil && o.PaymentType == payment.TypeAIPay {
 			slog.Warn("AI Pay close unconfirmed", "orderID", o.ID)
 			return checkPaidResultQueryFailed

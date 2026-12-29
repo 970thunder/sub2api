@@ -156,6 +156,7 @@ func (a *Alipay) createWapTrade(client *alipay.Client, req payment.CreatePayment
 	param.OutTradeNo = req.OrderID
 	param.TotalAmount = req.Amount
 	param.Subject = req.Subject
+	param.TimeExpire = req.TimeExpire
 	param.ProductCode = alipayProductCodeWapPay
 	param.NotifyURL = notifyURL
 	param.ReturnURL = returnURL
@@ -196,6 +197,7 @@ func (a *Alipay) createPrecreateTrade(ctx context.Context, client *alipay.Client
 	param.OutTradeNo = req.OrderID
 	param.TotalAmount = req.Amount
 	param.Subject = req.Subject
+	param.TimeExpire = req.TimeExpire
 	param.ProductCode = alipayProductCodePreCreate
 	param.NotifyURL = notifyURL
 
@@ -227,8 +229,8 @@ func (a *Alipay) createPagePayTrade(client *alipay.Client, req payment.CreatePay
 	param.ProductCode = alipayProductCodePagePay
 	if req.PaymentType == payment.TypeAIPay {
 		param.SellerId = a.config["sellerId"]
-		param.TimeExpire = req.TimeExpire
 	}
+	param.TimeExpire = req.TimeExpire
 	param.NotifyURL = notifyURL
 	param.ReturnURL = returnURL
 
@@ -335,6 +337,12 @@ func (a *Alipay) VerifyNotification(ctx context.Context, rawBody string, _ map[s
 		metadata["app_id"] = appID
 	}
 
+	if stamp := values.Get("gmt_payment"); stamp != "" {
+		if metadata == nil {
+			metadata = map[string]string{}
+		}
+		metadata["ny_paid_at"] = stamp
+	}
 	return &payment.PaymentNotification{
 		TradeNo:  notification.TradeNo,
 		OrderID:  notification.OutTradeNo,
@@ -479,3 +487,20 @@ var (
 	_ payment.RefundQueryProvider      = (*Alipay)(nil)
 	_ payment.MerchantIdentityProvider = (*Alipay)(nil)
 )
+
+// A signed page link may still create a trade after a "not found" reply.
+// Keep its coupon reserved until the provider closes it or the signed link expires.
+func (a *Alipay) CloseCouponOrder(ctx context.Context, ref string, expires time.Time) error {
+	client, err := a.getClient()
+	if err != nil {
+		return err
+	}
+	r, err := client.TradeClose(ctx, alipay.TradeClose{OutTradeNo: ref})
+	if err == nil && r != nil && r.Code == alipay.CodeSuccess && r.OutTradeNo == ref {
+		return nil
+	}
+	if time.Now().After(expires.Add(time.Minute)) && ((r != nil && r.IsFailure() && r.SubCode == alipayErrTradeNotExist) || isTradeNotExist(err)) {
+		return nil
+	}
+	return fmt.Errorf("coupon checkout closure unconfirmed")
+}

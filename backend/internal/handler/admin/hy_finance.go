@@ -18,16 +18,22 @@ import (
 )
 
 type financeConsole struct {
+	mail interface {
+		SendGift(context.Context, string, string, string, string) error
+	}
+	billing   *service.BillingCacheService
+	keys      *service.APIKeyService
 	db        *sql.DB
 	secrets   service.SecretEncryptor
 	http      *http.Client
 	dashboard *service.DashboardService
 }
 
-func ProvideDashboardWithFinance(s *service.DashboardService, a *service.DashboardAggregationService, db *sql.DB, enc service.SecretEncryptor) *DashboardHandler {
+func ProvideDashboardWithFinance(s *service.DashboardService, a *service.DashboardAggregationService, db *sql.DB, enc service.SecretEncryptor, mail *service.EmailService, billing *service.BillingCacheService, keys *service.APIKeyService) *DashboardHandler {
 	h := NewDashboardHandler(s, a)
-	h.finance = &financeConsole{db: db, secrets: enc, dashboard: s, http: &http.Client{Timeout: 9 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	h.finance = &financeConsole{mail: mail, billing: billing, keys: keys, db: db, secrets: enc, dashboard: s, http: &http.Client{Timeout: 9 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 	go h.finance.run()
+	go h.finance.runCampaign()
 	return h
 }
 func (h *DashboardHandler) RegisterFinance(admin *gin.RouterGroup) {

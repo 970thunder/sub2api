@@ -70,6 +70,24 @@ func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest
 			return nil, err
 		}
 	}
+	if req.CouponID != 0 {
+		if req.OrderType != payment.OrderTypeBalance || req.Amount < 50 || methodCurrency != "CNY" || validateCreateOrderAmountCurrency(req.Amount, "CNY") != nil {
+			return nil, infraerrors.BadRequest("INVALID_COUPON", "仅限人民币单笔满50元余额充值")
+		}
+		rows, e := s.entClient.QueryContext(ctx, `SELECT rate FROM hy_recharge_coupons,hy_campaigns c WHERE hy_recharge_coupons.id=$1 AND user_id=$2 AND hy_recharge_coupons.state='available' AND expires_at>now() AND c.state='published' AND now()>=opens`, req.CouponID, req.UserID)
+		if e != nil {
+			return nil, e
+		}
+		ok := rows.Next() && rows.Scan(&req.couponRate) == nil
+		rows.Close()
+		if !ok {
+			return nil, infraerrors.BadRequest("INVALID_COUPON", "优惠券已失效或已被占用")
+		}
+		copyConfig := *cfg
+		copyConfig.RechargeBonusMode = RechargeBonusModeBonus
+		copyConfig.RechargeBonusTiers = []RechargeBonusTier{{MinAmount: 50, BonusPercent: float64(req.couponRate)}}
+		cfg = &copyConfig
+	}
 	orderAmount := req.Amount
 	limitAmount := req.Amount
 	bonusAmount := 0.0
@@ -101,6 +119,9 @@ func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest
 		return nil, err
 	}
 	selectedCurrency := paymentProviderConfigCurrency(sel.ProviderKey, sel.Config)
+	if req.CouponID != 0 && selectedCurrency != "CNY" {
+		return nil, infraerrors.BadRequest("INVALID_COUPON", "仅支持人民币")
+	}
 	if selectedCurrency != methodCurrency {
 		payAmountStr, payAmount, err = calculateCreateOrderPayAmountForOrderType(limitAmount, feeRate, selectedCurrency, req.OrderType, cfg.SubscriptionUSDToCNYRate)
 		if err != nil {
@@ -123,6 +144,11 @@ func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest
 	}
 	resp, err := s.invokeProvider(ctx, order, req, cfg, limitAmount, payAmountStr, payAmount, plan, sel)
 	if err != nil {
+		if req.CouponID != 0 {
+			// A timeout may hide a successful checkout. Keep it pending for provider reconciliation.
+			s.writeAuditLog(ctx, order.ID, "COUPON_CHECKOUT_UNCONFIRMED", "system", nil)
+			return nil, err
+		}
 		failCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
 		changed, updateErr := s.entClient.PaymentOrder.Update().Where(paymentorder.IDEQ(order.ID), paymentorder.StatusEQ(OrderStatusPending)).
@@ -212,6 +238,20 @@ func (s *PaymentService) createOrderInTx(ctx context.Context, req CreateOrderReq
 		return nil, err
 	}
 	providerSnapshot := buildPaymentOrderProviderSnapshot(sel, req)
+	if providerSnapshot != nil && req.OrderType == payment.OrderTypeBalance && time.Now().UTC().Year() >= 2026 && time.Now().Before(time.Date(2027, 1, 16, 0, 0, 0, 0, time.UTC)) {
+		providerSnapshot["ny_cents"] = decimal.NewFromFloat(limitAmount).Shift(2).Round(0).IntPart()
+	}
+	if req.CouponID != 0 {
+		if providerSnapshot == nil {
+			return nil, infraerrors.BadRequest("INVALID_COUPON", "缺少渠道快照")
+		}
+		providerSnapshot["ny_coupon"] = req.CouponID
+		providerSnapshot["ny_rate"] = req.couponRate
+		end := time.Date(2027, 1, 13, 0, 0, 0, 0, time.UTC)
+		if exp.After(end) {
+			exp = end
+		}
+	}
 	selectedInstanceID := ""
 	selectedProviderKey := ""
 	if sel != nil {
@@ -253,6 +293,9 @@ func (s *PaymentService) createOrderInTx(ctx context.Context, req CreateOrderReq
 	}
 	order, err := b.Save(ctx)
 	if err != nil {
+		if req.CouponID != 0 && strings.Contains(err.Error(), "coupon unavailable") {
+			return nil, infraerrors.BadRequest("COUPON_UNAVAILABLE", "优惠券已锁定或失效，请刷新")
+		}
 		return nil, fmt.Errorf("create order: %w", err)
 	}
 	code := fmt.Sprintf("PAY-%d-%d", order.ID, time.Now().UnixNano()%100000)
@@ -500,7 +543,7 @@ func (s *PaymentService) invokeProvider(ctx context.Context, order *dbent.Paymen
 		IsMobile:    req.IsMobile,
 		ReturnURL:   providerReturnURL,
 	}, sel, outTradeNo, payAmountStr, subject)
-	if sel.ProviderKey == payment.TypeAIPay {
+	if sel.ProviderKey == payment.TypeAIPay || req.CouponID != 0 {
 		providerReq.TimeExpire = order.ExpiresAt.In(time.FixedZone("CST", 8*60*60)).Format("2006-01-02 15:04:05")
 	}
 	providerReq.AlipayMobilePrecreate = shouldUseAlipayMobilePrecreate(req, cfg, sel)

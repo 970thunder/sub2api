@@ -92,6 +92,7 @@ interface Settings {
 const app = useAppStore(),
   root = '/admin/finance/'
 const kinds: Record<string, string> = {
+  ny_draw:'元旦红包赠送',ny_gift:'年度礼包赠送',ny_coupon:'专属券赠额（计入订单）',ny_recovery:'活动奖励追回',
   online: '在线充值',
   admin: '管理员调整',
   redeem: '兑换码',
