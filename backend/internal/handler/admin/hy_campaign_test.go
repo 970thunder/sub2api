@@ -17,10 +17,28 @@ import (
 )
 
 func TestNewYearMail(t *testing.T) {
-	for _, p := range []int{1, 5, 6, 10} {
+	for p := 1; p <= 10; p++ {
 		subject, body, markup := giftContent(p, "A<script>", "NY27-MOCK")
-		if !strings.Contains(subject, "2027") || strings.Contains(markup, "<script>") || !strings.Contains(markup, "NY27-MOCK") || !strings.Contains(body, "/redeem") || strings.Contains(body, "3 张") != (p <= 5) || strings.Contains(body, "不含余额") != (p > 5) {
-			t.Fatal(p)
+		if !strings.Contains(subject, "2027") || strings.Contains(markup, "<script>") {
+			t.Fatalf("invalid subject or unescaped name for place %d", p)
+		}
+		for _, phrase := range []string{"年度消费", "前五名", "第六至十名", "排名"} {
+			if strings.Contains(subject+body+markup, phrase) {
+				t.Fatalf("mail for place %d mentions %q", p, phrase)
+			}
+		}
+		for _, content := range []string{body, markup} {
+			for _, want := range []string{"新年伊始，我们为你准备了一份专属礼物", "NY27-MOCK", "/redeem", "2027 年 1 月 13 日 08:00"} {
+				if !strings.Contains(content, want) {
+					t.Fatalf("mail for place %d missing %q", p, want)
+				}
+			}
+			if strings.Contains(content, "10 额度新年余额") != (p <= 5) ||
+				strings.Contains(content, "3 张充值满 50 元赠 10%") != (p <= 5) ||
+				strings.Contains(content, "1 张充值满 50 元赠 5%") != (p > 5) ||
+				strings.Contains(content, "不含余额") != (p > 5) {
+				t.Fatalf("wrong gift for place %d", p)
+			}
 		}
 	}
 }

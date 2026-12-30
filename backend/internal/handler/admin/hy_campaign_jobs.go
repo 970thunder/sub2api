@@ -15,12 +15,12 @@ func giftContent(place int, name, code string) (string, string, string) {
 	if name == "" {
 		name = "HyModel 用户"
 	}
-	tier, items := "前五名", "10 额度新年余额（长期有效）\n3 张充值满 50 元赠 10% 的专属优惠券"
+	items := "10 额度新年余额（长期有效）\n3 张充值满 50 元赠 10% 的专属优惠券"
 	if place > 5 {
-		tier, items = "第六至十名", "1 张充值满 50 元赠 5% 的专属优惠券，本礼包不含余额奖励"
+		items = "1 张充值满 50 元赠 5% 的专属优惠券，本礼包不含余额奖励"
 	}
 	subject := "🎁 HyModel 2027 新年礼遇｜感谢你陪我们走过这一年"
-	message := fmt.Sprintf("亲爱的 %s：\n\n新年快乐！\n过去的一年里，你在 HyModel 发出的每一次请求，都可能是一段代码的诞生、一个灵感的实现，或是一个新项目的开始。\n很高兴，我们能够成为这些创造背后的一部分。\n\n感谢你一直以来的信任与支持。作为 HyModel 年度消费%s的用户，我们为你准备了一份专属的新年礼物。\n\n🎁 你的 2027 专属礼包\n%s", name, tier, items)
+	message := fmt.Sprintf("亲爱的 %s：\n\n新年快乐！\n过去的一年里，你在 HyModel 发出的每一次请求，都可能是一段代码的诞生、一个灵感的实现，或是一个新项目的开始。\n很高兴，我们能够成为这些创造背后的一部分。\n\n感谢你一直以来的信任与支持。新年伊始，我们为你准备了一份专属礼物，陪你开启新一年的创作。\n\n🎁 你的 2027 专属礼包\n%s", name, items)
 	footer := "请于北京时间 2027 年 1 月 13 日 08:00 前完成兑换及优惠券使用。兑换码仅限你的账号使用，请妥善保管。专属券与阶梯优惠不可叠加。\n\n愿新的一年，你的每一个想法都能顺利落地，每一次创造都能收获惊喜。\n新岁启程，继续一起创造。\nHyModel 团队 · 2027 年元旦"
 	const link = "https://codex.hyper99.top/redeem"
 	lines := func(s string) string { return strings.ReplaceAll(html.EscapeString(s), "\n", "<br>") }
