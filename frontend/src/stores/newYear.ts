@@ -23,7 +23,7 @@ const state=(()=>{
    if(id!==seq)return
    offset=Date.parse(data.server)-Date.now()
    tick();info.value=data;failed.value=false
-  }catch{failed.value=true}
+  }catch{if(id===seq)failed.value=true}
  }
  async function loadCoupons(){
  const id=owner
@@ -32,7 +32,7 @@ const state=(()=>{
  if(id===owner)coupons.value=result.data
  }
  function bind(id:number){if(owner!==id){clear();owner=id}}
- function clear(){seq++;info.value=undefined;coupons.value=[]}
+ function clear(){seq++;owner=0;failed.value=false;info.value=undefined;coupons.value=[]}
  return reactive({bind,info,now,coupons,live,visible,canUse,refresh,loadCoupons,tick,clear,failed})
 })()
 export function useNewYear(){return state}

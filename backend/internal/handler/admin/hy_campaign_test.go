@@ -148,6 +148,19 @@ func TestNewYearGiftQueue(t *testing.T) {
 	if err := db.QueryRow("SELECT state FROM hy_campaign_outbox WHERE topic='mail'").Scan(&state); err != nil || state != "sent" {
 		t.Fatal(state, err)
 	}
+	// Even validly wrapped material must match the approved gift and recipient.
+	post("resend", 200)
+	exec("UPDATE hy_campaign_gifts SET ciphertext='wrapped-NY27-'||repeat('Z',40) WHERE user_id=345")
+	if !f.campaignJob(ctx) || mail.calls != 3 {
+		t.Fatal("mismatched gift must never be mailed")
+	}
+	exec("UPDATE hy_campaign_outbox SET due=now(); UPDATE users SET email='changed@example.invalid' WHERE id=345")
+	if !f.campaignJob(ctx) || mail.calls != 3 {
+		t.Fatal("changed recipient must not receive a gift")
+	}
+	if err := db.QueryRow("SELECT result FROM hy_campaign_outbox WHERE topic='mail'").Scan(&state); err != nil || state != "blocked" {
+		t.Fatal(state, err)
+	}
 	exec(`SELECT hy_claim_gift(345,digest) FROM hy_campaign_gifts WHERE user_id=345;
  INSERT INTO payment_orders(user_id,amount,pay_amount,bonus_amount,expires_at,order_type,status,provider_snapshot)
  SELECT 345,55,50,5,'2027-01-01 00:05Z','balance','PENDING',jsonb_build_object('ny_coupon',id,'ny_rate',10,'ny_cents',5000) FROM hy_recharge_coupons WHERE user_id=345 AND slot=1;

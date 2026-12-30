@@ -156,6 +156,9 @@ func (s *PaymentService) confirmPayment(ctx context.Context, oid int64, tradeNo 
 		return fmt.Errorf("invalid paid amount from provider: %v", paid)
 	}
 	mismatch := paymentAmountDiffExceedsTolerance(paid, o.PayAmount, PaymentOrderCurrency(o))
+	if o.ProviderSnapshot["ny_coupon"] != nil {
+		mismatch = !aiPayExactAmount(paid, o.PayAmount)
+	}
 	if pk == payment.TypeAIPay {
 		mismatch = !aiPayExactAmount(paid, o.PayAmount) || strings.TrimSpace(tradeNo) == "" || o.OrderType != payment.OrderTypeBalance
 	}
@@ -522,6 +525,23 @@ func validatePaymentRedeemCode(o *dbent.PaymentOrder, code *RedeemCode) error {
 }
 
 func (s *PaymentService) doBalance(ctx context.Context, o *dbent.PaymentOrder, lease *paymentFulfillmentLease) error {
+	// A delayed verified payment can arrive after a confirmed close released its coupon.
+	// The order lease prevents concurrent fulfillment. Reacquire only a free coupon
+	// or the original lock. Never redeem before validating the durable reservation.
+	if o.ProviderSnapshot["ny_coupon"] != nil {
+		rows, err := s.entClient.QueryContext(ctx, reservePaidCouponSQL, o.ID, o.UserID)
+		if err != nil {
+			return errors.New("coupon reservation check failed")
+		}
+		var reserved bool
+		ok := rows.Next() && rows.Scan(&reserved) == nil
+		if err := rows.Close(); err != nil || !ok {
+			return errors.New("coupon reservation unavailable")
+		}
+		if !reserved {
+			return errors.New("paid coupon conflict: manual review required")
+		}
+	}
 	// Idempotency: check if redeem code already exists (from a previous partial run)
 	existing, lookupErr := s.redeemService.GetByCode(ctx, o.RechargeCode)
 	action, err := resolveRedeemAction(existing, lookupErr)
@@ -1074,3 +1094,17 @@ func (s *PaymentService) RetryFulfillment(ctx context.Context, oid int64) error 
 	s.writeAuditLog(ctx, oid, "RECHARGE_RETRY", "admin", map[string]any{"detail": "admin manual retry"})
 	return s.executeFulfillment(ctx, oid)
 }
+
+const reservePaidCouponSQL = `WITH reservation AS (
+ UPDATE hy_recharge_coupons c SET state='locked',order_id=p.id FROM payment_orders p
+ WHERE p.id=$1 AND p.user_id=$2 AND p.status='RECHARGING' AND p.paid_at IS NOT NULL
+ AND p.order_type='balance' AND c.user_id=p.user_id AND c.id=(p.provider_snapshot->>'ny_coupon')::bigint
+ AND c.rate=(p.provider_snapshot->>'ny_rate')::int AND (p.provider_snapshot->>'ny_cents')::bigint>=5000
+ AND ((c.state='locked' AND c.order_id=p.id) OR (c.state='available' AND c.order_id IS NULL))
+ RETURNING c.id
+), review AS (
+ INSERT INTO hy_campaign_outbox(topic,dedup,user_id,detail)
+ SELECT 'risk','coupon:'||$1::bigint,$2,'Paid coupon conflict, review order '||$1::bigint
+ WHERE NOT EXISTS (SELECT 1 FROM reservation) ON CONFLICT DO NOTHING
+)
+SELECT EXISTS (SELECT 1 FROM reservation)`

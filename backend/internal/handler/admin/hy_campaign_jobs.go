@@ -86,16 +86,17 @@ func (f *financeConsole) campaignJob(ctx context.Context) bool {
 	case "mail":
 		var to, name, enc string
 		var place int
-		var hash []byte
-		err = f.db.QueryRowContext(ctx, `SELECT u.email,coalesce(u.username,''),g.place,g.ciphertext,g.recipient_hash FROM hy_campaign_gifts g JOIN users u ON u.id=g.user_id,hy_campaigns c
- WHERE g.user_id=$1 AND g.claimed_at IS NULL AND u.deleted_at IS NULL AND u.status='active' AND u.role='user' AND c.state='published' AND now()>=opens AND now()<coupon_end`, uid).Scan(&to, &name, &place, &enc, &hash)
+		var hash, digest []byte
+		err = f.db.QueryRowContext(ctx, `SELECT u.email,coalesce(u.username,''),g.place,g.ciphertext,g.recipient_hash,g.digest FROM hy_campaign_gifts g JOIN users u ON u.id=g.user_id,hy_campaigns c
+ WHERE g.user_id=$1 AND g.claimed_at IS NULL AND u.deleted_at IS NULL AND u.status='active' AND u.role='user' AND c.state='published' AND now()>=opens AND now()<coupon_end`, uid).Scan(&to, &name, &place, &enc, &hash, &digest)
 		recipient := sha256.Sum256([]byte(to))
 		if err != nil || !bytes.Equal(recipient[:], hash) {
 			result = "blocked"
 			break
 		}
 		code, e := f.secrets.Decrypt(enc)
-		if e != nil {
+		actual := sha256.Sum256([]byte(code))
+		if e != nil || !bytes.Equal(actual[:], digest) || len(code) != 45 || !strings.HasPrefix(code, "NY27-") {
 			result = "secret"
 			break
 		}

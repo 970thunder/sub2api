@@ -98,6 +98,35 @@ onBeforeUnmount(()=>{media.removeEventListener('change',restart);observer.discon
  <g fill="none" stroke="#ffd197" opacity=".36">
  <path v-for="i in 15" :key="i" :transform="'translate(0 '+i*4+')'" d="M-40 69Q40 47 145 124T336 163Q490 144 587 165T820 122T1040 64"/>
  </g></svg>
+ <svg class="sky-art" viewBox="0 0 1100 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+   <radialGradient id="ny-lamp"><stop stop-color="#ffdb74"/><stop offset=".44" stop-color="#ff7732"/><stop offset="1" stop-color="#a5091d"/></radialGradient>
+   <g id="ny-lantern" stroke="#ffc973" stroke-width="1.5" fill="none">
+    <path d="M0 -180V-49 M0 52v60 M-3 64l-2 45 M3 64l2 45 M-6 65l-3 43 M6 65l3 43"/>
+    <ellipse rx="52" ry="44" fill="url(#ny-lamp)"/>
+    <ellipse rx="36" ry="44"/><ellipse rx="14" ry="44"/>
+    <path d="M-40 -28Q0 -14 40 -28 M-40 28Q0 14 40 28"/>
+    <path fill="#e59436" d="M-20 -47H20V-40H-20Z M-20 40H20V47H-20Z"/>
+    <circle cy="58" r="5" fill="#ffa944"/>
+   </g>
+   <g id="ny-cloud" fill="none" stroke="#ffce88" stroke-linecap="round">
+    <path d="M0 31h91c18 0 16-19 5-19s-9 11-2 11h33c8-23 32-24 40-9 16-35 60-6 39 10-9 7-21-1-13-8M108 31h119c32 0 29-20 19-20-12 0-12 11-6 11M62 39h124c32 0 14 14 8 6M212 39h99"/>
+    <path d="M34 27h38Q74 5 88 8M137 23Q146 6 154 18T181 9M82 45h78" opacity=".6"/>
+   </g>
+   <g id="ny-shell" stroke-linecap="round" fill="none">
+    <g v-for="i in 32" :key="i" :transform="'rotate('+i*11.25+')'">
+     <path d="M0 -20Q1 -55 0 -88" stroke="#ffba60" stroke-dasharray="1 3 14 5 7 4 1 5" />
+     <circle :cy="i%2?-94:-108" r="1.8" fill="#fff1ae"/>
+    </g>
+   </g>
+  </defs>
+  <g opacity=".7"><use href="#ny-shell" x="250" y="139" class="spark"/><use href="#ny-shell" x="862" y="162" class="spark delay"/></g>
+  <g v-for="side in [0,1]" :key="side" :transform="side?'translate(1100) scale(-1 1)':''">
+   <g transform="translate(75 103) scale(.86)"><use href="#ny-lantern" class="swing"/></g>
+   <g transform="translate(154 63) scale(.46)"><use href="#ny-lantern" class="swing delay"/></g>
+   <g opacity=".53"><use href="#ny-cloud" x="-50" y="188"/><use href="#ny-cloud" transform="translate(168 221) scale(.67)"/></g>
+  </g>
+ </svg>
  <div class="stage">
  <button ref="packet" class="packet" aria-label="拆红包" :disabled="disabled||busy||playing" @click="trigger" @pointermove="tilt" @pointerleave="reset">
  <span class="back"></span>
@@ -110,11 +139,27 @@ onBeforeUnmount(()=>{media.removeEventListener('change',restart);observer.discon
  <path fill="#971125" stroke="#ffc681" d="M0 144 53 194 91 170 124 200 176 151 210 182V250H0Z"/>
  <g stroke="#ffdf9d" fill="none"><path v-for="i in 10" :key="i" :transform="'translate(0 '+i*3+')'" d="M-2 182Q24 167 70 199T155 201T215 193" opacity=".68"/></g>
  </svg></span>
- <span class="lid"></span>
+ <span class="lid">
+  <svg viewBox="0 0 204 90" aria-hidden="true"><g fill="none" stroke="#ffe4a4" stroke-width=".8">
+   <path d="M8 20Q8 8 21 8H183Q196 8 196 20V50 Q184 81 102 84Q20 81 8 50Z" opacity=".75"/>
+   <g v-for="i in 12" :key="i" :transform="'translate(102 38) rotate('+i*30+')'"><path d="M0 -23Q-6 -12 0 -5Q6 -12 0 -23" opacity=".72"/></g>
+   <path d="M19 32h54M131 32h54M40 38h27M137 38h27M54 44h22M128 44h22"/>
+  </g></svg></span>
  <span class="stamp">{{busy?'…':'開'}}</span>
  <svg class="dragon" viewBox="0 0 250 300" aria-hidden="true">
- <g fill="none" stroke="#ffda82" stroke-linecap="round"><path d="M41 54 Q-2 83 22 136T12 228Q6 298 130 277T224 228Q170 176 225 111Q255 70 197 47" stroke-width="6" stroke-dasharray="4 5"/>
- <path d="M42 60Q13 32 3 50Q19 22 39 35L24 9L57 36L82 43L70 53L43 47Q74 78 88 59M202 48Q248 52 233 92Q257 18 190 39L211 6L170 42L197 60Q151 81 159 46" stroke-width="3"/></g></svg>
+ <defs>
+  <linearGradient id="ny-gold" x2="1" y2=".5"><stop stop-color="#c87212"/><stop offset=".4" stop-color="#fff8b6"/><stop offset="1" stop-color="#ffae2d"/></linearGradient>
+ </defs>
+ <g v-for="side in [0,1]" :key="side" :transform="side?'translate(289) scale(-1 1)':'translate(-39)'" fill="none" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M28 57C-10 91 50 119 15 164S-1 252 62 252Q103 257 116 238" stroke="#9a3508" stroke-width="14"/>
+  <path d="M28 57C-10 91 50 119 15 164S-1 252 62 252Q103 257 116 238" stroke="url(#ny-gold)" stroke-width="11"/>
+  <path d="M28 57C-10 91 50 119 15 164S-1 252 62 252Q103 257 116 238" stroke="#ac4a17" stroke-width="6" stroke-dasharray=".8 4"/>
+  <path d="M17 106Q1 94 6 78M26 140Q44 122 35 106M8 172Q-8 160 0 147M33 245Q41 226 19 212Q58 225 54 247M61 254Q82 280 101 257" stroke="#ffe98d" stroke-width="2"/>
+  <path d="M22 74Q-7 58 8 26L13 44Q32 30 12 7Q37 16 35 39L49 34L42 51L61 56L56 66L40 62L45 70L32 64L26 78Z" fill="url(#ny-gold)" stroke="#9f4111" stroke-width="1.4"/>
+  <path d="M26 49L39 52L32 55Z" fill="#95142a"/>
+  <path d="M49 62Q66 89 83 63Q76 84 68 80M21 72Q4 60 4 86" stroke="#fff0a6" stroke-width="2"/>
+ </g>
+ <path d="M125 219L138 237L125 255L112 237Z" fill="url(#ny-gold)" stroke="#fff4ac"/></svg>
  </button>
  </div>
  <canvas ref="canvas" aria-hidden="true"></canvas>
@@ -124,6 +169,12 @@ onBeforeUnmount(()=>{media.removeEventListener('change',restart);observer.discon
 </div>
 </template>
 <style scoped>
+.sky-art{position:absolute;width:100%;height:100%;pointer-events:none;z-index:-1}
+.spark,.swing{transform-box:fill-box;transform-origin:center;animation:firework 5.8s ease-out infinite}
+.swing{transform-origin:50% 0%;animation:sway 5s ease-in-out infinite alternate;filter:drop-shadow(0 0 18px #ff772877)}
+.delay{animation-delay:-2.8s}
+@keyframes sway{from{transform:rotate(-4deg)}to{transform:rotate(5deg)}}
+@keyframes firework{0%,70%,100%{opacity:0}0%{transform:scale(.04)}14%{opacity:.94}38%,100%{transform:translateY(10px) scale(1.1)}}
 .ny-sky{position:relative;isolation:isolate;height:396px;overflow:hidden;display:grid;place-items:center;color:#ffe1a0;--glow:#ff9326;background:radial-gradient(ellipse at 50% 75%,#c43e23 0%,transparent 64%)}
 .ny-sky canvas,.peaks{position:absolute;width:100%;inset:auto 0 0;pointer-events:none;height:100%}.peaks{height:44%;opacity:.88;z-index:-1}
 .stage{perspective:1100px;transform:translateY(18px)}
@@ -141,14 +192,18 @@ onBeforeUnmount(()=>{media.removeEventListener('change',restart);observer.discon
 .lid{height:40%;background:linear-gradient(16deg,#b40916,#ff6237);border-bottom:3px solid #ffd282;border-radius:20px 20px 55% 55%;transform-origin:top;transition:transform .6s;box-shadow:0 6px 16px #68001188}
 .stamp{top:58px;left:66px;width:72px;height:72px;color:#9b390f;font:bold 34px serif;border-radius:50%;border:4px double #bd742c;box-shadow:0 4px 0 #bb631e,0 10px 15px #77051380,inset 0 1px 6px white;background:linear-gradient(140deg,#ffc055,#fff8bb,#ed9c33);text-shadow:1px 1px #fff0aa}
 .note{inset:10px 13px 28px;border:5px double #d59a4f;border-radius:13px;background:radial-gradient(ellipse,#fffbee,#ffdf95);color:#961328;opacity:0;transition:.55s;padding:20px 0;line-height:1}
-.note strong{font:bold 60px Georgia;text-shadow:0 3px white}.note em{font:700 19px serif;letter-spacing:4px}
-.dragon{position:absolute;inset:-26px -23px;width:250px;opacity:0;pointer-events:none}
+.note strong{font:bold 56px Georgia;text-shadow:0 3px white}.note em{font:700 19px serif;letter-spacing:4px}
+.dragon{position:absolute;overflow:visible;transform:translateZ(36px);inset:-26px -23px;width:250px;opacity:0;pointer-events:none}
 .prize100.lit .dragon{opacity:1;filter:drop-shadow(0 1px 3px #b04600);animation:trace 1.2s ease-out}
 .ny-sky:not(.playing,.shown) .stage{animation:bob 4s ease-in-out infinite}
 .playing .stage{animation:charge .65s both}.unsealed .lid{transform:rotateX(176deg)}.unsealed .stamp{transform:rotateY(550deg) scale(2);opacity:0;transition:.6s}
-.lit .note{opacity:1;transform:translateY(-88px) translateZ(40px)}.lit .pocket{transform:translateY(45px);transition:.5s}.lit .lid,.lit .back{opacity:0;transition:opacity .36s}.lit .stage{transform:translateY(50px)}
+.lit .note{opacity:1;transform:translateY(-88px) translateZ(40px)}.lit .pocket{transform:translateY(35px);transition:.5s}.lit .note{box-shadow:0 4px 20px #6f1c1866}
+.shown .note strong{animation:reveal .45s ease-out}.prize100 .note{background:linear-gradient(135deg,#ffe179,#fffce2,#ffce50)}.prize20 .note{background:linear-gradient(145deg,#ffdec2,#fff5dc,#e7befa);color:#692054}.prize5.lit .sun{outline:3px double #ffd682;outline-offset:9px}
+@keyframes reveal{50%{transform:scale(1.1)}}.lit .lid,.lit .back{opacity:0;transition:opacity .36s}.lit .stage{transform:translateY(29px)}
 .lit .halo{animation:shock .8s both}.shown .note{transition:none}
 .sound,.skip{position:absolute;top:0;right:12px;font-size:12px;color:#fff2c5;padding:12px;min-height:44px;background:#40081c73;border-radius:24px}.skip{right:auto;left:12px}
+@media(min-width:950px){.sky-art{height:100%;bottom:0}.sound,.skip{top:4px;background:#540a2099}}
+@media(max-width:620px){.sky-art{opacity:.72}}
 .fly{position:fixed;z-index:999;pointer-events:none;color:#ffbf36;text-shadow:0 0 14px #fff1a3;font-size:36px;animation:fly .5s ease-in both}
 @keyframes fly{to{transform:translate(var(--dx),var(--dy)) scale(.2)}}
 @keyframes orbit{to{transform:rotate(360deg)}}
@@ -157,5 +212,7 @@ onBeforeUnmount(()=>{media.removeEventListener('change',restart);observer.discon
 @keyframes bob{50%{transform:translateY(6px);filter:drop-shadow(0 0 19px #ffaf4066)}}
 @keyframes charge{0%{scale:1}20%{scale:.91}35%{scale:1.04}100%{scale:1;filter:drop-shadow(0 0 24px #ffcf6e)}}
 @media(max-width:580px){.ny-sky{height:356px}.stage{scale:.86}.halo,.sun{width:274px;height:274px}.sound,.skip{padding:7px}}
+@media(max-height:800px){.ny-sky{height:334px}.stage{scale:.83}.sun{width:260px;height:260px}.halo{width:284px;height:284px}}
+@media(max-height:715px) and (max-width:580px){.ny-sky{height:278px}.stage{scale:.7}.halo,.sun{width:216px;height:216px}.sound,.skip{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.ny-sky *{animation:none!important;transition:none!important}}
 </style>

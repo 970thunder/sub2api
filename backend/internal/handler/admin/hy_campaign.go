@@ -79,10 +79,12 @@ func (h *DashboardHandler) RegisterCampaign(group *gin.RouterGroup, admin bool) 
 			uid, _ := strconv.ParseInt(c.Query("user"), 10, 64)
 			page, _ := strconv.Atoi(c.Query("page"))
 			filter := ""
+			args := []any{max(0, min(page, 100000)) * 50}
 			if uid > 0 && view != "audit" {
-				filter = fmt.Sprintf(" WHERE user_id=%d", uid)
+				filter = " WHERE user_id=$2"
+				args = append(args, uid)
 			}
-			f.campaignJSON(c, "SELECT coalesce(json_agg(r),'[]') FROM (SELECT * FROM ("+q+") data"+filter+" ORDER BY id DESC LIMIT 50 OFFSET $1) r", max(0, min(page, 100000))*50)
+			f.campaignJSON(c, "SELECT coalesce(json_agg(r),'[]') FROM (SELECT * FROM ("+q+") data"+filter+" ORDER BY id DESC LIMIT 50 OFFSET $1) r", args...)
 		})
 		g.GET("/preview", func(c *gin.Context) {
 			place, _ := strconv.Atoi(c.Query("place"))
@@ -211,7 +213,7 @@ func (f *financeConsole) manageCampaign(c *gin.Context) {
 			}
 			code := "NY27-" + strings.ToUpper(hex.EncodeToString(b[:]))
 			enc, err := f.secrets.Encrypt(code)
-			if err != nil {
+			if err != nil || enc == "" || enc == code {
 				response.Error(c, 503, "无法加密")
 				return
 			}

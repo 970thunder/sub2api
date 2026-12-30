@@ -384,18 +384,40 @@ describe('PaymentView recharge rate preview', () => {
     store.now=Date.parse('2027-01-02T00:00Z')
     store.info={state:'published',opens:'2027-01-01T00:00Z',coupon_end:'2027-01-13T00:00Z',closes:'2027-01-16T00:10Z'} as NonNullable<typeof store.info>
     store.coupons=[{id:99,rate:10,state:'available',order_id:null,expires_at:'2027-01-13T00:00Z'}]
+    const first = store.coupons[0]
+    store.coupons.push(
+      {...first,id:98}, {...first,id:88,state:'locked'}, {...first,id:77,state:'used'},
+      {...first,id:11,expires_at:'2027-01-01T23:59Z'}
+    )
+    createOrder.mockReset().mockRejectedValueOnce(new Error('test checkout'))
     getCheckoutInfo.mockReset().mockResolvedValue(checkoutInfoFixture({recharge_bonus_tiers:[{min_amount:50,bonus_percent:1}]}))
-    const wrapper=shallowMount(PaymentView,{global:{stubs:{AppLayout:{template:'<div><slot /></div>'},Teleport:true,Transition:false}}})
+    const wrapper=shallowMount(PaymentView,{global:{stubs:{RechargeCouponPicker:false,AppLayout:{template:'<div><slot /></div>'},Teleport:true,Transition:false}}})
     try{
       await flushPromises()
+      const offer = wrapper.get('[data-testid="coupon-offer"]')
+      expect(wrapper.findAll('[data-testid="coupon-offer"]')).toHaveLength(1)
+      expect(offer.text()).toContain('共 2 张')
+      expect(offer.text()).not.toContain('#')
+      expect(offer.get('input').element.disabled).toBe(true)
       wrapper.getComponent(AmountInput).vm.$emit('update:modelValue',50)
       await flushPromises()
       const total=()=>wrapper.get('[data-testid="recharge-credited-row"]').text()
       expect(total()).toContain('50.50')
-      await wrapper.get('#nycoupon').setValue('99')
+      await offer.get('input').setValue()
       expect(total()).toContain('55.00')
-      await wrapper.get('#nycoupon').setValue('0')
+      await wrapper.get('[data-testid="standard-bonus"] input').setValue()
       expect(total()).toContain('50.50')
+      await offer.get('input').setValue()
+      wrapper.getComponent(AmountInput).vm.$emit('update:modelValue',20)
+      await flushPromises()
+      expect(offer.get('input').element.disabled).toBe(true)
+      wrapper.getComponent(AmountInput).vm.$emit('update:modelValue',50)
+      await flushPromises()
+      expect(total()).toContain('50.50')
+      await offer.get('input').setValue()
+      await wrapper.get('button.btn.w-full').trigger('click')
+      await flushPromises()
+      expect(createOrder).toHaveBeenCalledWith(expect.objectContaining({ coupon_id: 98 }))
     }finally{wrapper.unmount();store.clear();loader.mockRestore()}
   })
   it('uses the selected payment method currency in both locale templates', async () => {

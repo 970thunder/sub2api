@@ -21,7 +21,7 @@
       :class="[sidebarCollapsed ? 'lg:ml-[72px]' : 'lg:ml-64']"
     >
       <!-- Header -->
-      <AppHeader :console-theme="consoleTheme" :show-page-heading="consoleTheme && !isDashboard" />
+      <AppHeader :console-theme="consoleTheme" :show-page-heading="consoleTheme && !isDashboard && route.name !== 'NewYear2027' && route.name !== 'MyCoupons'" />
 
       <!-- Main Content -->
       <main class="user-shell-main p-4 md:p-6 lg:p-8">

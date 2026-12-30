@@ -96,6 +96,24 @@ def test():
         sql(f"UPDATE hy_campaign_gifts SET digest='code{user}' WHERE user_id={user}")
     assert int(sql("SELECT hy_claim_gift(8,'code8')"))>5
     assert sql("SELECT string_agg(rate::text,',') FROM hy_recharge_coupons WHERE user_id=8")=='5'
+    # Exercise the service's actual pre-credit guard in the disposable database.
+    source=(Path(__file__).parents[1]/'internal/service/payment_fulfillment.go').read_text('utf8')
+    guard=source.split("const reservePaidCouponSQL = `")[1].split("`")[0]
+    def reserve_paid(oid):
+        return sql(f"PREPARE reserve_paid(bigint,bigint) AS {guard}; EXECUTE reserve_paid({oid},9)")
+    sql("""INSERT INTO payment_orders(id,user_id,provider_snapshot) VALUES
+       (401,9,'{"ny_coupon":2,"ny_cents":5000,"ny_rate":10}');
+       UPDATE payment_orders SET status='CANCELLED',provider_snapshot=provider_snapshot||'{"ny_closed":true}'::jsonb WHERE id=401;
+       INSERT INTO payment_orders(id,user_id,provider_snapshot) VALUES
+       (402,9,'{"ny_coupon":2,"ny_cents":5000,"ny_rate":10}');
+       UPDATE payment_orders SET status='RECHARGING',paid_at=now() WHERE id=401""")
+    assert reserve_paid(401)==reserve_paid(401)=='f'
+    assert sql("SELECT count(*) FROM hy_campaign_outbox WHERE dedup='coupon:401'")=='1'
+    assert sql("SELECT order_id FROM hy_recharge_coupons WHERE id=2")=='402'
+    sql("""UPDATE payment_orders SET status='CANCELLED',provider_snapshot=provider_snapshot||'{"ny_closed":true}'::jsonb WHERE id=402""")
+    assert reserve_paid(401)==reserve_paid(401)=='t'
+    assert sql("SELECT order_id FROM hy_recharge_coupons WHERE id=2")=='401'
+    assert reserve_paid(402)=='f'
     sql("UPDATE fake_clock SET t='2027-01-13 00:00Z'")
     assert sql("SELECT hy_claim_gift(10,'code10')")=='0'
     sql("UPDATE hy_campaigns SET state='paused'")

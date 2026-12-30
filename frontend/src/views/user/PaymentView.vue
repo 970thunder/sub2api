@@ -39,14 +39,6 @@
           </div>
           <!-- Top-up Tab -->
           <template v-else-if="activeTab === 'recharge'">
-            <div v-if="availableCoupons.length" class="card space-y-2 p-5">
-              <label for="nycoupon" class="font-semibold">新岁专属券 · 单笔满 ¥50</label>
-              <select id="nycoupon" v-model="couponID" class="input w-full" :disabled="submitting || validAmount<50">
-                <option :value="0">沿用原有阶梯优惠</option>
-                <option v-for="c in availableCoupons" :key="c.id" :value="c.id">使用 {{c.rate}}% 赠额券 · #{{c.id}}</option>
-              </select>
-              <p class="text-sm">{{couponAdvice}}，选券后替代原阶梯，退款不返券。北京时间 1 月 13 日 08:00 截止。</p>
-            </div>
             <!-- Recharge Account Card -->
             <div class="card p-5">
               <p class="text-xs font-medium text-gray-400 dark:text-gray-500">{{ t('payment.rechargeAccount') }}</p>
@@ -76,6 +68,14 @@
                 :currency="selectedCurrency"
               />
               <p v-if="amountError" class="mt-2 text-xs text-amber-600 dark:text-amber-300">{{ amountError }}</p>
+              <RechargeCouponPicker
+                v-if="availableCoupons.length"
+                v-model="couponID"
+                :coupons="availableCoupons"
+                :eligible="validAmount >= 50"
+                :busy="submitting"
+                :recommended-rate="recommendedRate"
+              />
             </div>
             <div v-if="enabledMethods.length >= 1" class="card p-6">
               <PaymentMethodSelector
@@ -306,6 +306,8 @@ import type { SubscriptionPlan, CheckoutInfoResponse, CreateOrderResult, OrderTy
 import { formatBalanceRechargeMultiplier, formatRechargeBonusNumber, normalizeRechargeBonusMode, normalizeRechargeBonusTiers, quoteRechargeBonus } from '@/utils/rechargeBonus'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { useNewYear } from '@/stores/newYear'
+import RechargeCouponPicker from '@/components/payment/RechargeCouponPicker.vue'
+import { isExpired } from '@/utils/couponDisplay'
 import AmountInput from '@/components/payment/AmountInput.vue'
 import PaymentMethodSelector from '@/components/payment/PaymentMethodSelector.vue'
 import { METHOD_ORDER, getPaymentPopupFeatures, isBuiltInAlipayMethod, isBuiltInWxpayMethod } from '@/components/payment/providerConfig'
@@ -595,12 +597,12 @@ const subscriptionUsdToCnyRate = computed(() => {
 const ny = useNewYear()
 const couponID = ref(0)
 const oauthCouponKey = 'ny27-wechat-'+user.value?.id
-const availableCoupons = computed(()=>ny.canUse && selectedCurrency.value==='CNY' ? ny.coupons.filter(c=>c.state==='available').sort((a,b)=>b.rate-a.rate) : [])
-const couponAdvice = computed(()=>{
+const availableCoupons = computed(()=>ny.canUse && selectedCurrency.value==='CNY' ? ny.coupons.filter(c=>c.state==='available' && !isExpired(c, ny.now)).sort((a,b)=>b.rate-a.rate) : [])
+const recommendedRate = computed(()=>{
   const base=quoteRechargeBonus(normalizeRechargeBonusTiers(checkout.value.recharge_bonus_tiers),Math.max(50,validAmount.value),{mode:normalizeRechargeBonusMode(checkout.value.recharge_bonus_mode),multiplier:balanceRechargeMultiplier.value,currencyDigits:2})
   const top=availableCoupons.value[0]?.rate??0
   const extra=base.mode==='discount' ? 100*base.percent/Math.max(0.01,100-base.percent) : base.percent
-  return extra>=top ? '建议保留原有阶梯优惠' : '推荐使用 '+top+'% 专属券'
+  return extra >= top ? 0 : top
 })
 const selectedCoupon = computed(()=>validAmount.value>=50 ? availableCoupons.value.find(c=>c.id===couponID.value) : undefined)
 watch(()=>ny.canUse,enabled=>{if(enabled)void ny.loadCoupons().catch(()=>{ny.coupons=[]})},{immediate:true})
