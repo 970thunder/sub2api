@@ -1,124 +1,166 @@
 <script setup lang="ts">
-import {ref,computed,onMounted} from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import NewYearEnvelope from '@/components/user/NewYearEnvelope.vue'
-import {apiClient} from '@/api/client'
-import {campaign} from '@/stores/newYear'
-type Row = Record<string,string|number|null>
-interface Gift{user_id:number;place:number;username:string;spend:number;mail:string;issued_at:string;claimed_at:string;attempts:number;result:string}
-interface Report{server:string;state:string;contact:string;ranked:string;users:number;winners:number;draws:number;issued:number;gift:number;bonus:number;recovered:number;spend:number;charged:number;prizes:{amount:number;issued:number;odds:number;stock:number|null}[];gifts:Gift[]|null}
-const endpoint='/admin'+campaign
-const immersive=ref(false)
-const report=ref<Report>(),preview=ref<InstanceType<typeof NewYearEnvelope>>(),amount=ref(100),busy=ref(false)
-const reason=ref(''),contact=ref(''),confirmed=ref(false),notice=ref(''),email=ref(''),page=ref(0),user=ref('')
-const tabs:Record<string,string>={tickets:'资格流水',draws:'中奖记录',coupons:'优惠券管理',alerts:'风险与通知',audit:'管理审计'}
-const labels:Record<string,string>={user_id:'用户',id:'编号',day:'UTC 日期',ref:'订单 / 档位',source:'来源',state:'状态',ticket:'机会',created_at:'时间',amount:'奖励',recovered_at:'追回时间',rate:'加赠 %',expires_at:'截止时间',order_id:'订单',topic:'类型',detail:'内容',attempts:'尝试次数',result:'结果',actor:'管理员',action:'操作',reason:'原因'}
-const states:Record<string,string>={draft:'草稿 · 未发布',published:'已发布 · 按 UTC 定时',paused:'已暂停',used:'已使用',available:'可用',ready:'可拆',locked:'已锁定',review:'需人工处理',revoked:'已撤销',frozen:'已冻结',expired:'已过期',failed:'失败',queued:'排队中',sent:'已发出',sending:'发送中',online:'在线充值',token:'文本消费'}
-const view=ref('tickets'),rows=ref<Row[]>([])
-const format=(value:number)=>value.toLocaleString('zh-CN',{maximumFractionDigits:2})
-function display(value:Row[string]){
- if(value==null || value==='')return '—'
- if(typeof value==='string' && /^\d{4}-\d\d-\d\dT/.test(value))return new Date(value).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})
- return states[String(value)]??value
+import Icon from '@/components/icons/Icon.vue'
+import { apiClient } from '@/api/client'
+import { displayTime, managePath, phase, phases, publicPath, type Phase, type Summary } from '../campaigns/catalog'
+
+const items = ref<Summary[]>([])
+const status = ref<Phase | 'all'>('all')
+const query = ref('')
+const loading = ref(false)
+const error = ref(false)
+const server = ref(0)
+const now = ref(0)
+let synced = 0
+let timer: ReturnType<typeof setInterval>
+const priority: Record<Phase,number> = { live:0, scheduled:1, paused:2, draft:3, ended:4, archived:5 }
+const list = computed(() => items.value
+  .map(row => ({ ...row, phase: phase(row, now.value) }))
+  .sort((a, b) => priority[a.phase] - priority[b.phase] ||
+    (a.phase === 'scheduled' ? Date.parse(a.opens) - Date.parse(b.opens) : 0)))
+const tabs = computed(() => (['all', ...Object.keys(phases)] as ('all' | Phase)[]).map(key => ({
+  key, label: key === 'all' ? '全部' : phases[key],
+  count: key === 'all' ? list.value.length : list.value.filter(item => item.phase === key).length
+})))
+const filtered = computed(() => list.value.filter(row =>
+  (status.value === 'all' || row.phase === status.value) &&
+  (row.title + ' ' + row.summary).toLowerCase().includes(query.value.trim().toLowerCase())
+))
+async function load() {
+  if (loading.value) return
+  loading.value = true
+  try {
+    const { data } = await apiClient.get<{ server: string; items: Summary[] }>('/admin/campaigns')
+    server.value = now.value = Date.parse(data.server)
+    synced = performance.now()
+    items.value = data.items
+    error.value = false
+  } catch {
+    error.value = true
+  } finally {
+    loading.value = false
+  }
 }
-const phase=computed(()=>{
- const r=report.value
- if(!r)return ''
- if(r.state!=='published')return states[r.state]
- const time=Date.parse(r.server)
- if(time<Date.parse('2027-01-01T00:00Z'))return '已定时 · 等待开场'
- if(time>=Date.parse('2027-01-16T00:10Z'))return '活动已结束'
- if(time>=Date.parse('2027-01-16T00:00Z'))return '仅可拆红包'
- if(time>=Date.parse('2027-01-13T00:00Z'))return '消费送红包 · 券码已截止'
- return time>=Date.parse('2027-01-04T00:00Z')?'消费送红包':'充值及消费送红包'
+onMounted(() => {
+  load()
+  timer = setInterval(() => {
+    if (server.value) now.value = server.value + performance.now() - synced
+    if (!document.hidden && performance.now() - synced >= 60000) load()
+  }, 15000)
 })
-const stats=computed(()=>{
- const r=report.value;if(!r)return {}
- return {'参与人数':r.users,'获奖人数':r.winners,'抽奖次数':r.draws,'红包赠额':r.issued,'礼包赠额':r.gift,'券赠额':r.bonus,'已追回':r.recovered,'获资格订单原实付 ¥':format(r.charged),'文本消费':format(r.spend),'理论红包赠额':(3.44*r.draws+98*(1-.995**r.draws)).toFixed(2)}
-})
-async function load(){
- try{report.value=(await apiClient.get<Report>(endpoint)).data;contact.value=report.value.contact;await records()}catch{notice.value='活动管理数据不可用'}
-}
-async function records(){
- rows.value=[]
- try{rows.value=(await apiClient.get<Row[]>(endpoint+'/records',{params:{view:view.value,user:user.value,page:page.value}})).data}
- catch{notice.value='流水查询失败'}
-}
-async function mail(place:number){
- try{const {data}=await apiClient.get(endpoint+'/preview',{params:{place}});email.value=data.subject+'\n\n'+data.body}
- catch{notice.value='邮件预览失败'}
-}
-async function manage(action:string,id=0){
- if(busy.value||!reason.value.trim()){notice.value='请填写本次操作原因';return}
- const op:Record<string,string>={publish:'确认发布定时活动',pause:'暂停活动',resume:'恢复活动',issue:'核发并发送邮件给用户 #'+id,resend:'补发原礼包邮件给用户 #'+id}
- if(!confirm(op[action]+'？'))return
- busy.value=true
- try{await apiClient.post(endpoint+'/manage',{action,reason:reason.value,contact:contact.value,authorized:confirmed.value,user:id})
- notice.value='操作完成，已写入审计';reason.value='';confirmed.value=false;await load()}
- catch{notice.value='操作未确认，请刷新并检查状态、授权或邮箱'}finally{busy.value=false}
-}
-onMounted(load)
+onUnmounted(() => clearInterval(timer))
 </script>
+
 <template>
-<AppLayout><div class="manager">
-<header><div><small>HYMODEL&emsp;/&emsp;2027</small><h1>新岁启程&emsp;<span>{{phase}}</span></h1></div><button @click="load">刷新 ↻</button></header>
-<div v-if="notice" role="status" class="card p-4">{{notice}}</div>
-<template v-if="report">
- <div class="metrics"><div v-for="(v,k) in stats" :key="k" class="card p-4">{{k}}<strong>{{v}}</strong></div></div>
- <div class="pair">
- <section class="card p-5"><h2>运营控制</h2><p>本期净赠额 <b>{{format(report.issued+report.gift+report.bonus-report.recovered)}}</b> 额度 · 含券赠及礼包，已扣红包追回。订单原实付含后续退款，请以财务对账为准。</p>
- <p>UTC 1 月 1 日 00:00 开放。1 月 4 日停止充值任务，13 日券码失效，16 日停止消费任务，均为 UTC 00:00。16 日 00:10 关闭。北京时间加 8 小时。</p>
- <p>优惠后本金满 50 每天最多 2 次，余额文本消费每满 20 得 1 次。100 额度仅一份，用尽后概率转给 2 额度。发布后规则锁定，暂停保留权益。赠额不等于人民币成本。</p>
- <label>公示客服联系方式<input v-model="contact" class="input" :disabled="report.state!=='draft'" maxlength="160"></label>
- <label>操作原因<input v-model="reason" class="input" maxlength="240" placeholder="发布、暂停、核发或补发前填写"></label>
- <label><input v-model="confirmed" type="checkbox"> 已核对公示规则、适用要求及本次收件人邮件授权</label>
- <button v-if="report.state==='draft'" :disabled="!confirmed||!contact.trim()||busy" @click="manage('publish')">确认公示并定时发布</button>
- <button v-else-if="report.state==='published'" :disabled="phase==='活动已结束'" @click="manage('pause')">紧急暂停</button><button v-else @click="manage('resume')">恢复活动</button>
- </section>
- <Teleport to="body" :disabled="!immersive"><section class="demo" :class="{immersive}" @keydown.esc="immersive=false"><h2>动画预览 · 不发放奖励 <button :aria-pressed="immersive" @click="immersive=!immersive">{{immersive?'退出预览 ×':'沉浸预览 ↗'}}</button></h2><NewYearEnvelope ref="preview" preview @open="preview?.show(amount)"/>
- <button v-for="v in [2,5,20,100]" :class="{active:amount===v}" :key="v" @click="amount=v;preview?.show(v)">+{{v}}</button></section></Teleport>
- </div>
- <section class="card p-5"><h2>奖池分布</h2><div class="metrics"><div v-for="p in report.prizes" :key="p.amount"><strong>{{p.amount}} 额度</strong>初始 {{p.odds/100}}% · 库存 {{p.stock??'不限'}}<br>已发 {{p.issued}} · 实际 {{report.draws?(p.issued*100/report.draws).toFixed(2):0}}%</div></div></section>
- <section class="card p-5"><h2>年度同行者 · 2026-09-22 至 2027-01-01 08:00 北京时间</h2>
- <p>{{report.ranked?'榜单已锁定':'等待跨年及完整日汇总'}} · 仅统计余额实际消费 · 前五名 10 额度和 3 张 10% 券，后五名 1 张 5% 券。补发沿用原码。</p>
- <button @click="mail(1)">前五邮件预览</button><button @click="mail(6)">第六至十邮件预览</button>
- <div v-if="email" class="mail"><h3>{{email.split('\n')[0]}}</h3><pre class="whitespace-pre-wrap">{{email.slice(email.indexOf('\n')).trim()}}</pre></div>
- <div class="overflow-auto"><table><thead><tr><th>排名</th><th>用户</th><th>消费</th><th>邮件</th><th>领取状态</th><th>操作</th></tr></thead><tbody>
- <tr v-for="g in report.gifts||[]" :key="g.user_id"><td>{{g.place}}</td><td>{{g.username}} #{{g.user_id}}</td><td>{{format(g.spend)}}</td><td>{{states[g.mail]||'未发送'}} {{g.result}} {{g.attempts}}</td><td>{{g.claimed_at?display(g.claimed_at):'未领取'}}</td><td><button :disabled="!confirmed||!reason.trim()||!!g.claimed_at||busy||report.state!=='published'||Date.parse(report.server)>=Date.parse('2027-01-13T00:00Z')" @click="manage(g.issued_at?'resend':'issue',g.user_id)">{{g.issued_at?'补发':'核发'}}</button></td></tr>
- </tbody></table></div></section>
- <section class="card p-5">
- <button v-for="(label,k) in tabs" :key="k" :class="{active:view===k}" @click="view=String(k);page=0;records()">{{label}}</button>
- <input v-if="view!=='audit'" v-model="user" class="input max-w-40" placeholder="用户 ID" @change="page=0;records()">
- <div v-if="rows.length" class="overflow-auto"><table><thead><tr><th v-for="(_,k) in rows[0]" :key="k">{{labels[k]||k}}</th></tr></thead>
- <tbody><tr v-for="r in rows" :key="String(r.id)"><td v-for="(v,k) in r" :key="k">{{display(v)}}</td></tr></tbody></table></div><p v-else>暂无记录</p>
- <button :disabled="!page" @click="page--;records()">上一页</button> {{page+1}} <button :disabled="rows.length<50" @click="page++;records()">下一页</button>
- </section>
-</template>
-</div></AppLayout>
+  <AppLayout>
+    <div class="hub">
+      <section class="mast">
+        <div class="orbit" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="eyebrow"><Icon name="calendar" size="sm" /> HYMODEL &nbsp; / &nbsp; CAMPAIGNS</div>
+        <h1>活动中心</h1>
+        <p>安排活动档期，预览用户页面，查看每一次发布记录。</p>
+        <RouterLink class="create" to="/admin/campaigns/pages/new"><Icon name="plus" size="sm" />新建活动</RouterLink>
+      </section>
+
+      <div class="toolbar">
+        <h2>活动列表</h2>
+        <label class="search">
+          <Icon name="search" size="sm" />
+          <input v-model="query" type="search" placeholder="搜索名称或简介" aria-label="搜索活动" />
+        </label>
+        <button class="refresh" :disabled="loading" aria-label="刷新列表" title="刷新列表" @click="load">
+          <Icon name="refresh" :class="{ 'animate-spin': loading }" />
+        </button>
+      </div>
+      <div class="filters" aria-label="活动状态">
+        <button v-for="tab in tabs" :key="tab.key" :aria-pressed="status === tab.key" @click="status=tab.key">
+          {{ tab.label }} <span>{{ tab.count }}</span>
+        </button>
+      </div>
+      <div v-if="error" role="alert" class="card p-6">活动列表更新失败，<button class="underline" @click="load">重新加载</button></div>
+      <div v-if="!server && loading" class="card p-8" role="status">正在加载活动…</div>
+      <div v-else-if="!filtered.length && !error" class="empty card">
+        <Icon name="calendar" size="xl" />
+        <span>没有符合条件的活动</span>
+        <button @click="query=''; status='all'">查看全部</button>
+      </div>
+      <div v-else class="entries">
+        <article v-for="row in filtered" :key="row.id" class="entry card">
+          <div class="tile" :class="row.theme">
+            <Icon :name="row.kind==='special'?'gift':'sparkles'" size="xl" />
+            <span>{{ row.kind==='special'?'专属活动':'内容活动' }}</span>
+          </div>
+          <div class="info">
+            <div class="name">
+              <RouterLink :to="managePath(row)">{{ row.title }}</RouterLink>
+              <span class="phase" :class="row.phase">{{ phases[row.phase] }}</span>
+            </div>
+            <p>{{ row.summary }}</p>
+            <div class="time"><Icon name="clock" size="sm" /> {{ displayTime(row.opens) }} — {{ displayTime(row.closes) }} <span>北京</span></div>
+          </div>
+          <nav>
+            <RouterLink v-if="row.phase==='live'" :to="publicPath(row)" target="_blank" rel="noopener">用户页<Icon name="externalLink" size="sm" /></RouterLink>
+            <RouterLink v-if="row.kind==='page'" :to="{path:'/admin/campaigns/pages/new',query:{copy:row.id}}"><Icon name="copy" size="sm" />复制</RouterLink>
+            <RouterLink class="open" :to="managePath(row)">管理活动<Icon name="arrowRight" size="sm" /></RouterLink>
+          </nav>
+        </article>
+      </div>
+    </div>
+  </AppLayout>
 </template>
 <style scoped>
-.manager{display:grid;gap:18px;font-size:14px;grid-template-columns:minmax(0,1fr);line-height:1.8}.manager header{display:flex;justify-content:space-between;align-items:center}h1{font-size:24px;font-weight:800}h2{font-size:17px;font-weight:700;margin:10px 0}
-.metrics,.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:12px}.pair{grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr))}
-strong{font-size:24px;display:block;overflow-wrap:anywhere}
-.demo{background:radial-gradient(ellipse,#bf3525,#480822);border-radius:18px;text-align:center;color:#fff0d6;padding:10px 0}
-button{padding:9px 14px;font-weight:600;background:#df7b3520;border:1px solid #ce783e60;border-radius:12px;margin:5px 6px 5px 0}button:enabled:hover,.active{background:#b42e28;color:white}button:disabled{opacity:.5}label{display:block;margin-top:12px}th,td{text-align:left;white-space:nowrap;padding:10px;border-bottom:1px solid #82828240}table{width:100%}
-.demo.immersive{position:fixed;inset:0;z-index:500;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;align-content:center;overflow:auto;border-radius:0;background:radial-gradient(ellipse at center,#c03a22,#761026 62%,#260619)}
-.immersive h2,.immersive :deep(.ny-sky){width:100%}
-.immersive h2{flex-basis:100%}
-.immersive :deep(.sky-art){overflow:visible}
-.immersive :deep(.ny-sky){box-shadow:inset 0 0 0 1px #ffda8933}
-@media(max-height:540px){.demo.immersive{align-content:flex-start}}
-.immersive :deep(.ny-sky){max-width:1250px;flex:0 0 100%;margin:0 max(0px,calc((100vw - 1250px) / 2));border-radius:24px}
-.immersive button{min-width:62px;min-height:44px;color:#ffe4ae}.demo button:hover{background:#ffe7a7;color:#8f1823}
-.manager header{border-radius:20px;background:linear-gradient(115deg,#4b0e26,#982126 66%,#c75428);padding:18px 24px;color:#ffedcc}
-.manager header button{border-color:#ffdf9977}.manager header small{letter-spacing:.18em;color:#ffcd87}
-.manager h1 span{font:500 13px system-ui;display:inline-block}
-.manager .metrics strong{font-size:clamp(18px,1.6vw,24px);font-variant-numeric:tabular-nums}
-.manager>.metrics{grid-template-columns:repeat(5,minmax(0,1fr))}
-.manager>.metrics>div{font-size:13px;border-radius:16px}
-.manager>.metrics>div:nth-child(4) strong,.manager>.metrics>div:nth-child(10) strong{color:#d9662e}
-.mail{max-width:610px;margin:24px auto;background:#fff5df;color:#592325;border-radius:18px;overflow:hidden}
-.mail h3{padding:22px;font-weight:bold;background:linear-gradient(130deg,#600c25,#c53825);color:#ffdf9c}
-.mail pre{padding:24px;font:15px/1.85 system-ui;overflow-wrap:anywhere}
-@media(max-width:950px){.manager>.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.manager header{padding:14px}.manager h1{font-size:18px}.manager h1 span{display:block}.manager>.metrics>div{padding:12px}}
+.hub{--line:#c7d0df73;--weak:#5a6b80;--accent:#116d69;--tint:#e1f4f0;display:grid;grid-template-columns:minmax(0,1fr);gap:16px;max-width:1440px;margin:auto;font-size:14px}
+.dark .hub{--line:#839aba38;--weak:#adbdd1;--accent:#8ae4d1;--tint:#154142}
+.mast{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 87% 125%,#50beae 0%,transparent 49%),linear-gradient(106deg,#11253d,#144964);color:white;border-radius:22px;padding:30px 34px}
+.orbit,.orbit i{position:absolute;border:1px solid #adfcff45;border-radius:50%;pointer-events:none}
+.orbit{z-index:-1;right:3%;top:-90px;width:370px;height:370px;transform:rotate(-28deg) scaleY(.68);box-shadow:0 0 0 44px #c7f6ff09,0 0 0 90px #c7f6ff0c}
+.orbit i:first-child{inset:35px;background:linear-gradient(130deg,#d1ffff44,transparent 55%)}
+.orbit i:nth-child(2){inset:75px}
+.orbit i:last-child{width:14px;height:14px;background:#ffdf9e;box-shadow:0 0 20px #ffdc90;top:112px;left:4px}
+.eyebrow,.create,.toolbar,.search,.filters,.filters button,.entry,nav,nav a,.name,.time,.empty,.refresh{display:flex;align-items:center;gap:9px}
+.eyebrow{color:#abeeea;font-size:11px;letter-spacing:.15em;font-weight:600}
+h1{font-size:29px;line-height:1.3;font-weight:730;margin:12px 0 6px}
+.mast p{color:#e1f1f8}
+.create{background:white;color:#123451;padding:12px 19px;border-radius:13px;font-weight:650;position:absolute;right:36px;top:calc(50% - 22px);box-shadow:0 6px 22px #06162625}
+.create:hover{background:#dffff8}
+.toolbar{margin-top:10px}
+h2{margin-right:auto;font-size:18px;font-weight:700;white-space:nowrap}
+.search,.refresh{border:1px solid var(--line);border-radius:12px;height:42px;padding:0 12px;color:var(--weak)}
+.search input{width:180px;background:transparent;border:0;padding:0;font-size:14px;color:inherit;box-shadow:none}
+.search:focus-within{outline:2px solid var(--accent)}
+.filters{gap:5px;flex-wrap:wrap}
+.filters button,.refresh,nav a{min-height:42px;border-radius:12px;padding:0 12px;font-weight:550;transition:background .18s}
+.filters button,nav a{color:var(--weak)}
+.filters span{font-size:12px;font-variant-numeric:tabular-nums}
+.filters button[aria-pressed=true],.filters button:hover,.refresh:hover,nav a:hover,.open{background:var(--tint);color:var(--accent)}
+.entries{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.entry{padding:18px;gap:21px;border-radius:18px;flex-wrap:wrap}
+.tile{isolation:isolate;position:relative;overflow:hidden;display:grid;place-content:center;justify-items:center;gap:9px;width:114px;height:104px;font-weight:600;font-size:12px;color:white;background:linear-gradient(135deg,#153956,#268586);border-radius:14px}
+.tile:before,.tile:after{content:'';position:absolute;z-index:-1;width:90px;height:90px;border-radius:50%;border:1px solid #fff4;top:-48px;right:-30px;box-shadow:0 0 0 10px #fff1,0 0 0 20px #fff1}
+.tile:after{top:auto;bottom:-59px;left:-38px}
+.tile.sunset{background:linear-gradient(135deg,#822137,#e66b32)}
+.tile.iris{background:linear-gradient(135deg,#452962,#8d64ce)}
+.info{flex:1 1 340px;min-width:0;overflow-wrap:anywhere}
+.name{font-size:18px;font-weight:680;flex-wrap:wrap}
+.name a:hover{text-decoration:underline}
+.phase{color:var(--weak);font-size:12px;border-radius:20px;padding:4px 10px;background:#71839c19;white-space:nowrap}
+.phase.live{color:var(--accent);background:var(--tint)}
+.phase.scheduled{color:#3164b1;background:#dfe9ff}
+.phase.paused{color:#8c4e16;background:#ffe6c6}
+.info p,.time,.empty{color:var(--weak)}
+.info p{margin:8px 0 11px}
+.time{font-size:12px;gap:6px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+nav{gap:3px;flex-wrap:wrap;margin-left:auto}
+nav a{gap:6px}
+.open:hover{background:#116d69;color:white}
+.empty{flex-direction:column;padding:50px 0}
+.empty button{color:var(--accent);text-decoration:underline}
+@media(max-width:720px){
+ .mast{padding:22px}.create{position:static;width:fit-content;margin-top:18px;padding:10px 14px}
+ .orbit{right:-250px}.toolbar{gap:6px}.search{min-width:0}.search input{width:100%;min-width:0}.search svg{flex-shrink:0}
+ .filters button,nav a{font-size:13px;padding:0 9px}.entry{gap:12px;padding:16px}
+ .tile{width:44px;height:44px}.tile span{display:none}.tile svg{width:23px}.info{flex:1 1 calc(100% - 58px)}
+ .name{font-size:16px}.time{display:block}.time svg{display:none}nav{width:100%;justify-content:flex-end;border-top:1px solid var(--line);padding-top:10px}
+}
 </style>

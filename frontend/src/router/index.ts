@@ -198,6 +198,21 @@ const routes: RouteRecordRaw[] = [
   },{
     path:'/admin/campaigns',name:'CampaignManager',component:()=>import('@/views/admin/CampaignManager.vue'),meta:{requiresAuth:true,requiresAdmin:true,title:'活动管理'}
   },{
+    path: '/admin/campaigns/new-year-2027',
+    name: 'NewYearManager',
+    component: () => import('@/views/admin/NewYearManager.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true, title: '新岁启程 · 元旦活动' }
+  },{
+    path: '/admin/campaigns/pages/:id',
+    name: 'CampaignEditor',
+    component: () => import('@/views/admin/CampaignEditor.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true, title: '活动配置' }
+  },{
+    path: '/events/pages/:id',
+    name: 'CampaignPage',
+    component: () => import('@/views/user/CampaignPage.vue'),
+    meta: { requiresAuth: true, title: '活动详情' }
+  },{
     path: '/dashboard',
     name: 'Dashboard',
     component: () => import('@/views/user/DashboardView.vue'),

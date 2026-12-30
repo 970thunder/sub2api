@@ -62,8 +62,13 @@ func (h *DashboardHandler) RegisterCampaign(group *gin.RouterGroup, admin bool) 
 			return
 		}
 		c.Set("ny_uid", sub.UserID)
-		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 2048)
+		limit := int64(2048)
+		if admin && strings.HasSuffix(c.FullPath(), "/campaigns/pages/:id") {
+			limit = 24 << 10
+		}
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
 	})
+	f.registerCampaignPages(root, admin)
 	g := root.Group("/campaigns/new-year-2027")
 	if admin {
 		g.GET("", func(c *gin.Context) {
