@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"github.com/Wei-Shaw/sub2api/internal/repository"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
+	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
 	_ "github.com/lib/pq"
 	"net/http/httptest"
@@ -58,6 +59,13 @@ func TestNewYearIsolatedSchema(t *testing.T) {
 	}
 	if e = repository.ApplyMigrations(context.Background(), db); e != nil {
 		t.Fatal(e)
+	}
+	var correct bool
+	if err := db.QueryRow(`SELECT opens=$1 AND opens='2027-01-01 00:00:00+08'
+ AND recharge_end='2027-01-04 08:00:00+08' AND coupon_end='2027-01-13 08:00:00+08'
+ AND spend_end='2027-01-16 08:00:00+08' AND closes='2027-01-16 08:10:00+08'
+ AND to_regclass('ops_alert_silences') IS NOT NULL FROM hy_campaigns WHERE id=2027`, service.NewYearOpening()).Scan(&correct); err != nil || !correct {
+		t.Fatalf("unexpected NY27 schedule or missing alert migration: %v", err)
 	}
 	var raw json.RawMessage
 	if e = db.QueryRow(campaignStatus, 1).Scan(&raw); e != nil {

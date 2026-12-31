@@ -9,6 +9,8 @@ import (
 	"log/slog"
 	"strings"
 	"time"
+
+	"github.com/Wei-Shaw/sub2api/internal/service"
 )
 
 func giftContent(place int, name, code string) (string, string, string) {
@@ -33,7 +35,7 @@ func (f *financeConsole) runCampaign() {
 	defer timer.Stop()
 	var tick, check time.Time
 	for now := range timer.C {
-		if now.Before(time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)) {
+		if now.Before(service.NewYearOpening()) {
 			continue
 		}
 		if now.After(time.Date(2027, 1, 17, 0, 0, 0, 0, time.UTC)) && now.Before(tick) {

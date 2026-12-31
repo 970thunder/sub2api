@@ -8,7 +8,13 @@ import (
 	"mime/multipart"
 	"mime/quotedprintable"
 	"net/textproto"
+	"time"
 )
+
+// NewYearOpening is the worker wake-up time. PostgreSQL enforces the exact eligibility window.
+func NewYearOpening() time.Time {
+	return time.Date(2026, 12, 31, 16, 0, 0, 0, time.UTC)
+}
 
 func (s *RedeemService) ClaimNewYear(ctx context.Context, uid int64, code string) (int, error) {
 	hash := sha256.Sum256([]byte(code))

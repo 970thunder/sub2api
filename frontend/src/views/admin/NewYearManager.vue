@@ -4,16 +4,17 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import NewYearEnvelope from '@/components/user/NewYearEnvelope.vue'
 import {apiClient} from '@/api/client'
 import {campaign} from '@/stores/newYear'
+import {displayTime} from '@/views/campaigns/catalog'
 type Row = Record<string,string|number|null>
 interface Gift{user_id:number;place:number;username:string;spend:number;mail:string;issued_at:string;claimed_at:string;attempts:number;result:string}
-interface Report{server:string;state:string;contact:string;ranked:string;users:number;winners:number;draws:number;issued:number;gift:number;bonus:number;recovered:number;spend:number;charged:number;prizes:{amount:number;issued:number;odds:number;stock:number|null}[];gifts:Gift[]|null}
+interface Report{server:string;opens:string;closes:string;recharge_end:string;coupon_end:string;spend_end:string;state:string;contact:string;ranked:string;users:number;winners:number;draws:number;issued:number;gift:number;bonus:number;recovered:number;spend:number;charged:number;prizes:{amount:number;issued:number;odds:number;stock:number|null}[];gifts:Gift[]|null}
 const endpoint='/admin'+campaign
 const immersive=ref(false)
 const report=ref<Report>(),preview=ref<InstanceType<typeof NewYearEnvelope>>(),amount=ref(100),busy=ref(false)
 const reason=ref(''),contact=ref(''),confirmed=ref(false),notice=ref(''),email=ref(''),page=ref(0),user=ref('')
 const tabs:Record<string,string>={tickets:'资格流水',draws:'中奖记录',coupons:'优惠券管理',alerts:'风险与通知',audit:'管理审计'}
 const labels:Record<string,string>={user_id:'用户',id:'编号',day:'UTC 日期',ref:'订单 / 档位',source:'来源',state:'状态',ticket:'机会',created_at:'时间',amount:'奖励',recovered_at:'追回时间',rate:'加赠 %',expires_at:'截止时间',order_id:'订单',topic:'类型',detail:'内容',attempts:'尝试次数',result:'结果',actor:'管理员',action:'操作',reason:'原因'}
-const states:Record<string,string>={draft:'草稿 · 未发布',published:'已发布 · 按 UTC 定时',paused:'已暂停',used:'已使用',available:'可用',ready:'可拆',locked:'已锁定',review:'需人工处理',revoked:'已撤销',frozen:'已冻结',expired:'已过期',failed:'失败',queued:'排队中',sent:'已发出',sending:'发送中',online:'在线充值',token:'文本消费'}
+const states:Record<string,string>={draft:'草稿 · 未发布',published:'已发布 · 按北京时间显示',paused:'已暂停',used:'已使用',available:'可用',ready:'可拆',locked:'已锁定',review:'需人工处理',revoked:'已撤销',frozen:'已冻结',expired:'已过期',failed:'失败',queued:'排队中',sent:'已发出',sending:'发送中',online:'在线充值',token:'文本消费'}
 const view=ref('tickets'),rows=ref<Row[]>([])
 const format=(value:number)=>value.toLocaleString('zh-CN',{maximumFractionDigits:2})
 function display(value:Row[string]){
@@ -26,11 +27,11 @@ const phase=computed(()=>{
  if(!r)return ''
  if(r.state!=='published')return states[r.state]
  const time=Date.parse(r.server)
- if(time<Date.parse('2027-01-01T00:00Z'))return '已定时 · 等待开场'
- if(time>=Date.parse('2027-01-16T00:10Z'))return '活动已结束'
- if(time>=Date.parse('2027-01-16T00:00Z'))return '仅可拆红包'
- if(time>=Date.parse('2027-01-13T00:00Z'))return '消费送红包 · 券码已截止'
- return time>=Date.parse('2027-01-04T00:00Z')?'消费送红包':'充值及消费送红包'
+ if(time<Date.parse(r.opens))return '已定时 · 等待开场'
+ if(time>=Date.parse(r.closes))return '活动已结束'
+ if(time>=Date.parse(r.spend_end))return '仅可拆红包'
+ if(time>=Date.parse(r.coupon_end))return '消费送红包 · 券码已截止'
+ return time>=Date.parse(r.recharge_end)?'消费送红包':'充值及消费送红包'
 })
 const stats=computed(()=>{
  const r=report.value;if(!r)return {}
@@ -67,7 +68,7 @@ onMounted(load)
  <div class="metrics"><div v-for="(v,k) in stats" :key="k" class="card p-4">{{k}}<strong>{{v}}</strong></div></div>
  <div class="pair">
  <section class="card p-5"><h2>运营控制</h2><p>本期净赠额 <b>{{format(report.issued+report.gift+report.bonus-report.recovered)}}</b> 额度 · 含券赠及礼包，已扣红包追回。订单原实付含后续退款，请以财务对账为准。</p>
- <p>UTC 1 月 1 日 00:00 开放。1 月 4 日停止充值任务，13 日券码失效，16 日停止消费任务，均为 UTC 00:00。16 日 00:10 关闭。北京时间加 8 小时。</p>
+ <p>北京时间 {{displayTime(report.opens)}} 开放，每日 08:00 重置。充值任务截至 {{displayTime(report.recharge_end)}}，券码截至 {{displayTime(report.coupon_end)}}，消费任务截至 {{displayTime(report.spend_end)}}，{{displayTime(report.closes)}} 关闭。</p>
  <p>优惠后本金满 50 每天最多 2 次，余额文本消费每满 20 得 1 次。100 额度仅一份，用尽后概率转给 2 额度。发布后规则锁定，暂停保留权益。赠额不等于人民币成本。</p>
  <label>公示客服联系方式<input v-model="contact" class="input" :disabled="report.state!=='draft'" maxlength="160"></label>
  <label>操作原因<input v-model="reason" class="input" maxlength="240" placeholder="发布、暂停、核发或补发前填写"></label>
@@ -79,12 +80,12 @@ onMounted(load)
  <button v-for="v in [2,5,20,100]" :class="{active:amount===v}" :key="v" @click="amount=v;preview?.show(v)">+{{v}}</button></section></Teleport>
  </div>
  <section class="card p-5"><h2>奖池分布</h2><div class="metrics"><div v-for="p in report.prizes" :key="p.amount"><strong>{{p.amount}} 额度</strong>初始 {{p.odds/100}}% · 库存 {{p.stock??'不限'}}<br>已发 {{p.issued}} · 实际 {{report.draws?(p.issued*100/report.draws).toFixed(2):0}}%</div></div></section>
- <section class="card p-5"><h2>年度同行者 · 2026-09-22 至 2027-01-01 08:00 北京时间</h2>
+ <section class="card p-5"><h2>年度同行者 · 2026-09-22 至 {{displayTime(report.opens)}} 前（北京时间）</h2>
  <p>{{report.ranked?'榜单已锁定':'等待跨年及完整日汇总'}} · 仅统计余额实际消费 · 前五名 10 额度和 3 张 10% 券，后五名 1 张 5% 券。补发沿用原码。</p>
  <button @click="mail(1)">前五邮件预览</button><button @click="mail(6)">第六至十邮件预览</button>
  <div v-if="email" class="mail"><h3>{{email.split('\n')[0]}}</h3><pre class="whitespace-pre-wrap">{{email.slice(email.indexOf('\n')).trim()}}</pre></div>
  <div class="overflow-auto"><table><thead><tr><th>排名</th><th>用户</th><th>消费</th><th>邮件</th><th>领取状态</th><th>操作</th></tr></thead><tbody>
- <tr v-for="g in report.gifts||[]" :key="g.user_id"><td>{{g.place}}</td><td>{{g.username}} #{{g.user_id}}</td><td>{{format(g.spend)}}</td><td>{{states[g.mail]||'未发送'}} {{g.result}} {{g.attempts}}</td><td>{{g.claimed_at?display(g.claimed_at):'未领取'}}</td><td><button :disabled="!confirmed||!reason.trim()||!!g.claimed_at||busy||report.state!=='published'||Date.parse(report.server)>=Date.parse('2027-01-13T00:00Z')" @click="manage(g.issued_at?'resend':'issue',g.user_id)">{{g.issued_at?'补发':'核发'}}</button></td></tr>
+ <tr v-for="g in report.gifts||[]" :key="g.user_id"><td>{{g.place}}</td><td>{{g.username}} #{{g.user_id}}</td><td>{{format(g.spend)}}</td><td>{{states[g.mail]||'未发送'}} {{g.result}} {{g.attempts}}</td><td>{{g.claimed_at?display(g.claimed_at):'未领取'}}</td><td><button :disabled="!confirmed||!reason.trim()||!!g.claimed_at||busy||report.state!=='published'||Date.parse(report.server)>=Date.parse(report.coupon_end)" @click="manage(g.issued_at?'resend':'issue',g.user_id)">{{g.issued_at?'补发':'核发'}}</button></td></tr>
  </tbody></table></div></section>
  <section class="card p-5">
  <button v-for="(label,k) in tabs" :key="k" :class="{active:view===k}" @click="view=String(k);page=0;records()">{{label}}</button>

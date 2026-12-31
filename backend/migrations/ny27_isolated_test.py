@@ -32,10 +32,16 @@ def test():
     CREATE FUNCTION nytime() RETURNS timestamptz LANGUAGE SQL AS 'SELECT t FROM fake_clock';
     """
     sql(fixtures+migration.replace('clock_timestamp()','nytime()').replace('now()','nytime()'))
+    # Upgrade an already published campaign, then exercise both boundaries in Beijing.
+    patch=Path(__file__).with_name('260_hymodel_new_year_midnight.sql').read_text('utf8')
+    sql("UPDATE hy_campaigns SET state='published',contact='test';"+patch.replace('clock_timestamp()','nytime()').replace('now()','nytime()'))
+    assert sql("SELECT state,contact,opens='2027-01-01 00:00+08',recharge_end='2027-01-04 08:00+08',closes='2027-01-16 08:10+08' FROM hy_campaigns")=='published|test|t|t|t'
+    sql("UPDATE hy_campaigns SET state='draft'")
+
     sql("""INSERT INTO hy_campaign_tickets(user_id,day,source,ref) SELECT id,'2027-01-01','token',1 FROM users;
     INSERT INTO hy_user_days SELECT d,now() FROM generate_series('2026-09-22'::date,'2026-12-31'::date,interval '1 day') d;
-    INSERT INTO hy_user_daily SELECT '2026-12-31',id,0,100 FROM users;
-    INSERT INTO usage_logs VALUES('2026-12-31 16:00Z',9,0,10),('2027-01-01 00:00Z',1,0,1000),('2026-12-31 18:00Z',2,1,2000);
+    INSERT INTO hy_user_daily SELECT '2026-12-31',id,0,CASE WHEN id=9 THEN 110 ELSE 100 END FROM users;
+    INSERT INTO usage_logs VALUES('2026-12-31 16:00Z',2,0,10000),('2027-01-01 00:00Z',1,0,1000),('2026-12-31 18:00Z',2,1,2000);
     SELECT hy_campaign_tick(true);""")
     for available,expected in [('true',[5000,30000,300000,665000]),('false',[0,30000,300000,670000])]:
         counts=sql(f"""WITH sample AS MATERIALIZED (SELECT hy_prize_for(floor(random()*10000)::int,{available}) prize FROM generate_series(1,1000000))
@@ -44,7 +50,12 @@ def test():
         actual=list(map(int,counts.split('|')))
         assert sum(actual)==1000000 and all(abs(a-b)<=7*b**.5 for a,b in zip(actual,expected))
     assert sql("SELECT count(*) FROM hy_campaign_gifts")=='0'
-    sql("UPDATE hy_campaigns SET state='published'; SELECT hy_campaign_tick(true)")
+    sql("UPDATE fake_clock SET t='2027-01-01 00:04:59+08'; UPDATE hy_campaigns SET state='published'; SELECT hy_campaign_tick(true)")
+    assert sql("SELECT count(*) FROM hy_campaign_gifts")=='0'
+    sql("UPDATE fake_clock SET t='2027-01-01 00:05+08'; SELECT hy_campaign_tick(true)")
+    assert sql("SELECT spend=110 FROM hy_campaign_gifts WHERE place=1")=='t'
+    sql("UPDATE fake_clock SET t='2027-01-02 00:00Z'; SELECT hy_campaign_tick(true)")
+    assert sql("SELECT count(*) FROM hy_campaign_outbox WHERE dedup='daily:2026-12-31'")=='1'
     assert sql("SELECT user_id FROM hy_campaign_gifts ORDER BY place LIMIT 1")=='9'
     assert sql("SELECT count(*) FROM hy_campaign_gifts")=='10'
     bench("SELECT hy_open_envelope(1,1,gen_random_uuid(),400);")
@@ -121,6 +132,32 @@ def test():
     sql("UPDATE hy_campaigns SET state='published'")
     sql("UPDATE fake_clock SET t='2027-01-16 00:10Z'")
     assert sql("SELECT hy_open_envelope(110,110,gen_random_uuid(),0)")=='0'
+    # Reuse the real charge INSERT with a synthetic database clock.
+    charge_source=(Path(__file__).parents[1]/'internal/repository/hy_campaign_charges.go').read_text('utf8')
+    charge=charge_source.split("tx.ExecContext(ctx, `")[1].split("`")[0].replace('now()','nytime()')
+    def settle(at,oid):
+        sql(f"""UPDATE fake_clock SET t='{at}';
+        INSERT INTO payment_orders(id,user_id) VALUES({oid},106);
+        UPDATE payment_orders SET paid_at=nytime(),completed_at=nytime(),status='COMPLETED' WHERE id={oid};
+        PREPARE charge(bigint[],bigint[],text[],numeric[]) AS {charge};
+        EXECUTE charge(ARRAY[106],ARRAY[88],ARRAY['m{oid}'],ARRAY[20]);
+        EXECUTE charge(ARRAY[106],ARRAY[88],ARRAY['m{oid}'],ARRAY[20]);
+        SELECT hy_campaign_tick(true);""")
+    sql("UPDATE hy_campaign_tickets SET ref=999 WHERE id=106")
+    settle('2026-12-31 23:59:59.999999+08',501)
+    assert sql("SELECT count(*) FROM hy_campaign_tickets WHERE user_id=106 AND source='online'")=='0'
+    assert sql("SELECT count(*) FROM hy_campaign_charges WHERE user_id=106")=='0'
+    assert sql("SELECT hy_open_envelope(106,106,gen_random_uuid(),400)")=='0'
+    settle('2027-01-01 00:00+08',502)
+    assert sql("SELECT count(*) FROM hy_campaign_tickets WHERE user_id=106 AND day='2026-12-31'")=='2'
+    assert sql("SELECT hy_open_envelope(106,id,gen_random_uuid(),400) FROM hy_campaign_tickets WHERE source='online' AND ref=502")=='5'
+    settle('2027-01-01 07:59:59+08',503)
+    settle('2027-01-01 08:00+08',504)
+    assert sql("SELECT string_agg(day::text,',' ORDER BY ref) FROM hy_campaign_tickets WHERE user_id=106 AND source='online'")=='2026-12-31,2026-12-31,2027-01-01'
+    assert sql("SELECT string_agg(granted::text,',' ORDER BY day) FROM hy_campaign_usage_daily WHERE user_id=106")=='2,1'
+    settle('2027-01-16 08:00+08',505)
+    assert sql("SELECT count(*) FROM hy_campaign_charges WHERE user_id=106")=='3'
+    print("PASS Beijing midnight, UTC reset, spending cutoff, daily report and prior-year ranking")
     # Compare transaction-local wallet mutation with the same mutation plus the event insert.
     for active in (False,True):
         append="""INSERT INTO hy_campaign_charges(user_id,api_key_id,request_id,day,amount)

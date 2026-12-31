@@ -3,6 +3,7 @@ import {computed,ref,onMounted,onBeforeUnmount,nextTick} from 'vue'
 import {apiClient} from '@/api/client'
 import {useAuthStore} from '@/stores/auth'
 import {campaign,useNewYear} from '@/stores/newYear'
+import {displayTime} from '@/views/campaigns/catalog'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import NewYearEnvelope from '@/components/user/NewYearEnvelope.vue'
 interface Draw {id:number;amount:number;created_at:string;recovered_at?:string;ticket:number}
@@ -30,7 +31,7 @@ const status=computed(()=>{
  if(ny.failed)return '活动暂时无法加载，请重试'
  if(!ny.info)return '正在加载…'
  if(ny.info.state==='draft')return '活动尚未发布'
- if(ny.now<Date.parse(ny.info.opens))return '新岁启程将于北京时间 2027 年 1 月 1 日 08:00 开启'
+ if(ny.now<Date.parse(ny.info.opens))return '新岁启程将于北京时间 '+displayTime(ny.info.opens)+' 开启'
  return '活动已结束，感谢参与。已到账的奖励仍可使用。'
 })
 const prizes=computed(()=>[[100,'鸿运至尊',ny.info?.stock?'0.5%':'已抽出'],[20,'大吉大利','3%'],[5,'五福临门','30%'],[2,'好运相伴',ny.info?.stock?'66.5%':'67%']])
@@ -120,8 +121,8 @@ onBeforeUnmount(()=>clearInterval(timer))
       </button>
      </div>
      <div v-if="activePanel==='rules'" class="panel-body rules">
-      <p class="dates">2027.01.01 08:00 — 01.16 08:10</p>
-      <p>以下均为北京时间，每天 08:00（UTC 00:00）重置。仅普通用户可参与，截止时刻不计入活动。</p>
+      <p v-if="ny.info" class="dates">{{displayTime(ny.info.opens)}} — {{displayTime(ny.info.closes)}}</p>
+      <p>以下均为北京时间。首个任务周期为 1 月 1 日 00:00 至 08:00，之后每天 08:00 重置。站点充值限额不在开场额外重置。仅普通用户可参与，截止时刻不计入活动。</p>
       <details open>
        <summary>如何获得红包</summary>
        <p><b>充值</b> · 1 月 4 日 08:00 前，人民币在线余额充值单笔实付本金满 ¥50 得 1 次，每日最多 2 次。以支付确认时间为准，按优惠后金额计算，不含手续费。可选阶梯优惠或专属券。</p>

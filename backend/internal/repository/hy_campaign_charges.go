@@ -12,7 +12,7 @@ import (
 // Keep a small clock-skew margin. PostgreSQL decides the accounting day.
 func recordNewYearCharges(ctx context.Context, tx *sql.Tx, cmds []*service.UsageBillingCommand, indexes []int) error {
 	now := time.Now().UTC()
-	if now.Before(time.Date(2026, 12, 31, 23, 59, 0, 0, time.UTC)) || now.After(time.Date(2027, 1, 16, 0, 1, 0, 0, time.UTC)) {
+	if now.Before(service.NewYearOpening().Add(-time.Minute)) || now.After(time.Date(2027, 1, 16, 0, 1, 0, 0, time.UTC)) {
 		return nil
 	}
 	var ids, keys []int64
@@ -35,6 +35,6 @@ func recordNewYearCharges(ctx context.Context, tx *sql.Tx, cmds []*service.Usage
 func insertNewYearCharges(ctx context.Context, tx *sql.Tx, ids, keys []int64, requests, amounts []string) error {
 	_, err := tx.ExecContext(ctx, `INSERT INTO hy_campaign_charges(user_id,api_key_id,request_id,amount,day)
  SELECT uid,k,r,a,(now() AT TIME ZONE 'UTC')::date FROM unnest($1::bigint[],$2::bigint[],$3::text[],$4::numeric[]) u(uid,k,r,a)
- WHERE now()>='2027-01-01 00:00Z' AND now()<'2027-01-16 00:00Z' AND a>0 ON CONFLICT DO NOTHING`, pq.Array(ids), pq.Array(keys), pq.Array(requests), pq.Array(amounts))
+ WHERE a>0 AND EXISTS (SELECT 1 FROM hy_campaigns WHERE id=2027 AND now()>=opens AND now()<spend_end) ON CONFLICT DO NOTHING`, pq.Array(ids), pq.Array(keys), pq.Array(requests), pq.Array(amounts))
 	return err
 }

@@ -382,7 +382,7 @@ describe('PaymentView recharge rate preview', () => {
     const store=useNewYear()
     const loader=vi.spyOn(store,'loadCoupons').mockResolvedValue(undefined)
     store.now=Date.parse('2027-01-02T00:00Z')
-    store.info={state:'published',opens:'2027-01-01T00:00Z',coupon_end:'2027-01-13T00:00Z',closes:'2027-01-16T00:10Z'} as NonNullable<typeof store.info>
+    store.info={state:'published',opens:'2026-12-31T16:00Z',coupon_end:'2027-01-13T00:00Z',closes:'2027-01-16T00:10Z'} as NonNullable<typeof store.info>
     store.coupons=[{id:99,rate:10,state:'available',order_id:null,expires_at:'2027-01-13T00:00Z'}]
     const first = store.coupons[0]
     store.coupons.push(

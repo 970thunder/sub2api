@@ -29,7 +29,7 @@ const campaignStatus = `SELECT json_build_object('server',now(),'state',state,'o
 'spent',coalesce((SELECT amount FROM hy_campaign_usage_daily WHERE user_id=$1 AND day=(now() AT TIME ZONE 'UTC')::date),0))
 FROM hy_campaigns`
 
-const campaignAdmin = `SELECT json_build_object('state',state,'contact',contact,'ranked',ranked_at,'server',now(),
+const campaignAdmin = `SELECT json_build_object('state',state,'opens',opens,'recharge_end',recharge_end,'coupon_end',coupon_end,'spend_end',spend_end,'closes',closes,'contact',contact,'ranked',ranked_at,'server',now(),
 'users',(SELECT count(DISTINCT user_id) FROM hy_campaign_tickets),
 'winners',(SELECT count(DISTINCT user_id) FROM hy_campaign_draws),
 'draws',(SELECT count(*) FROM hy_campaign_draws),
