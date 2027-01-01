@@ -13,6 +13,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/ent/paymentauditlog"
 	"github.com/Wei-Shaw/sub2api/internal/payment"
 	"github.com/Wei-Shaw/sub2api/internal/payment/provider"
+	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/stretchr/testify/require"
 )
 
@@ -72,6 +73,47 @@ func aiPayFixture(t *testing.T) (*PaymentService, *dbent.PaymentOrder, *aiPayStu
 	stub.resp = &payment.QueryOrderResponse{Status: payment.ProviderStatusPaid, TradeNo: "trade", Amount: 5, Metadata: stub.MerchantIdentityMetadata()}
 	t.Cleanup(replacePaymentProviderFactoryForTest(t, stub))
 	return svc, o, stub, user
+}
+
+func TestAIPayChannelAndUserQuota(t *testing.T) {
+	ctx := context.Background()
+	s, order, _, _ := aiPayFixture(t)
+	s.configService = NewPaymentConfigService(s.entClient, nil, nil)
+	s.loadBalancer = payment.NewDefaultLoadBalancer(s.entClient, nil)
+	id, err := strconv.ParseInt(*order.ProviderInstanceID, 10, 64)
+	require.NoError(t, err)
+	setLimits := func(limits string) {
+		_, err := s.entClient.PaymentProviderInstance.UpdateOneID(id).SetLimits(limits).Save(ctx)
+		require.NoError(t, err)
+	}
+	cfg := &PaymentConfig{DailyLimit: 100}
+	req := CreateOrderRequest{UserID: order.UserID, PaymentType: payment.TypeAIPay}
+	setLimits(`{"aipay":{"singleMax":50,"dailyLimit":1000}}`)
+	sel, err := s.selectCreateOrderInstance(ctx, req, cfg, 50)
+	require.NoError(t, err)
+	reserve := func(pay float64) error {
+		tx, err := s.entClient.Tx(ctx)
+		require.NoError(t, err)
+		defer tx.Rollback()
+		return s.lockAIPayCapacity(ctx, tx, order.UserID, cfg, sel, pay, pay)
+	}
+	require.NoError(t, reserve(50))
+	// Pending order reserves 5. A limit change after selection must be rechecked under lock.
+	setLimits(`{"aipay":{"singleMax":50,"dailyLimit":54.99}}`)
+	for amount, reason := range map[float64]string{50: "AIPAY_CHANNEL_DAILY_LIMIT", 51: "AIPAY_CHANNEL_AMOUNT_LIMIT"} {
+		_, err = s.selectCreateOrderInstance(ctx, req, cfg, amount)
+		require.Equal(t, reason, infraerrors.Reason(err))
+		require.Equal(t, reason, infraerrors.Reason(reserve(amount)))
+	}
+	setLimits(`{"aipay":{"singleMax":50,"dailyLimit":55}}`)
+	require.NoError(t, reserve(50))
+	cfg.DailyLimit = 54.99
+	err = reserve(50)
+	require.Equal(t, "DAILY_LIMIT_EXCEEDED", infraerrors.Reason(err))
+	require.Equal(t, "49.99", infraerrors.FromError(err).Metadata["remaining"])
+	_, err = s.entClient.PaymentOrder.UpdateOneID(order.ID).SetStatus(OrderStatusCancelled).Save(ctx)
+	require.NoError(t, err)
+	require.NoError(t, reserve(50))
 }
 
 func TestAIPayQueryRecoveryAndReplay(t *testing.T) {

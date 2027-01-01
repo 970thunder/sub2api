@@ -450,6 +450,12 @@ func (s *PaymentService) selectCreateOrderInstance(ctx context.Context, req Crea
 	}
 	sel, err := s.loadBalancer.SelectInstance(selectCtx, "", req.PaymentType, payment.Strategy(cfg.LoadBalanceStrategy), payAmount)
 	if err != nil {
+		if errors.Is(err, payment.ErrAIPayChannelDailyLimit) {
+			return nil, aiPayChannelDailyLimitError()
+		}
+		if errors.Is(err, payment.ErrAIPayChannelAmount) {
+			return nil, aiPayChannelAmountError()
+		}
 		return nil, infraerrors.ServiceUnavailable("PAYMENT_GATEWAY_ERROR", "method_not_configured").
 			WithMetadata(map[string]string{"payment_type": req.PaymentType})
 	}

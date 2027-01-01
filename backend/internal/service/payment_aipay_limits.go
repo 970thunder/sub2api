@@ -17,6 +17,14 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+func aiPayChannelDailyLimitError() error {
+	return infraerrors.TooManyRequests("AIPAY_CHANNEL_DAILY_LIMIT", payment.ErrAIPayChannelDailyLimit.Error())
+}
+
+func aiPayChannelAmountError() error {
+	return infraerrors.BadRequest("AIPAY_CHANNEL_AMOUNT_LIMIT", payment.ErrAIPayChannelAmount.Error())
+}
+
 // The load balancer only sees a snapshot. Serialize reservations for the
 // selected user and instance and recheck pending capacity before insert.
 func (s *PaymentService) lockAIPayCapacity(ctx context.Context, tx *dbent.Tx, uid int64, cfg *PaymentConfig, sel *payment.InstanceSelection, pay, credit float64) error {
@@ -50,37 +58,43 @@ func (s *PaymentService) lockAIPayCapacity(ctx context.Context, tx *dbent.Tx, ui
 	}
 	cl := limits[payment.TypeAIPay]
 	if (cl.SingleMin > 0 && pay < cl.SingleMin) || (cl.SingleMax > 0 && pay > cl.SingleMax) {
-		return infraerrors.BadRequest("INVALID_AMOUNT", "AI Pay amount outside configured limits")
+		return aiPayChannelAmountError()
 	}
 	now := time.Now()
 	if cl.DailyLimit > 0 {
 		start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 		q := tx.PaymentOrder.Query().Where(paymentorder.ProviderInstanceIDEQ(sel.InstanceID), paymentorder.CreatedAtGTE(start), paymentorder.Or(paymentorder.PaidAtNotNil(), paymentorder.StatusEQ(OrderStatusPending)))
-		if err := checkAIPayReserved(ctx, q, pay, cl.DailyLimit); err != nil {
+		remaining, err := aiPayRemaining(ctx, q, cl.DailyLimit)
+		if err != nil {
 			return err
+		}
+		if remaining.LessThan(decimal.NewFromFloat(pay)) {
+			return aiPayChannelDailyLimitError()
 		}
 	}
 	if cfg.DailyLimit > 0 {
 		start := psStartOfDayUTC(now)
 		q := tx.PaymentOrder.Query().Where(paymentorder.UserIDEQ(uid), paymentorder.Or(paymentorder.PaidAtGTE(start), paymentorder.And(paymentorder.StatusEQ(OrderStatusPending), paymentorder.CreatedAtGTE(start))))
-		if err := checkAIPayReserved(ctx, q, pay, cfg.DailyLimit); err != nil {
+		remaining, err := aiPayRemaining(ctx, q, cfg.DailyLimit)
+		if err != nil {
 			return err
+		}
+		if remaining.LessThan(decimal.NewFromFloat(pay)) {
+			return infraerrors.TooManyRequests("DAILY_LIMIT_EXCEEDED", "daily_limit_exceeded").
+				WithMetadata(map[string]string{"remaining": decimal.Max(decimal.Zero, remaining).StringFixed(2)})
 		}
 	}
 	return nil
 }
 
-func checkAIPayReserved(ctx context.Context, q *dbent.PaymentOrderQuery, amount, limit float64) error {
+func aiPayRemaining(ctx context.Context, q *dbent.PaymentOrderQuery, limit float64) (decimal.Decimal, error) {
 	rows, err := q.Select(paymentorder.FieldPayAmount).All(ctx)
 	if err != nil {
-		return fmt.Errorf("read AI Pay reservations: %w", err)
+		return decimal.Zero, fmt.Errorf("read AI Pay reservations: %w", err)
 	}
-	total := decimal.NewFromFloat(amount)
+	remaining := decimal.NewFromFloat(limit)
 	for _, r := range rows {
-		total = total.Add(decimal.NewFromFloat(r.PayAmount))
+		remaining = remaining.Sub(decimal.NewFromFloat(r.PayAmount))
 	}
-	if total.GreaterThan(decimal.NewFromFloat(limit)) {
-		return infraerrors.TooManyRequests("DAILY_LIMIT_EXCEEDED", "daily limit exceeded")
-	}
-	return nil
+	return remaining, nil
 }

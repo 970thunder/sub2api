@@ -44,6 +44,39 @@ func TestNewYearMail(t *testing.T) {
 	}
 }
 
+const feedFixture = `WITH
+ hy_campaigns(state,opens,closes) AS (VALUES ('published',now()-interval '1 day',now()+interval '1 day')),
+ users(id,email,deleted_at) AS (VALUES
+  (1,'alpha@QQ.COM',null::timestamp),(2,'xy@gmail.com',null),(3,'bravo@private.example',null),
+  (4,'missing@163.com',null),(5,'revoked@163.com',null),(6,'deleted@163.com',now()),
+  (7,'invalid@@qq.com',null),(8,'recovered@163.com',null)),
+ hy_campaign_consent(user_id,show_mask) AS (VALUES (1,true),(2,true),(3,true),(5,false),(6,true),(7,true),(8,true)),
+ hy_campaign_draws(id,user_id,amount,recovered_at) AS (
+  SELECT i,least(i,8),5,CASE WHEN i=8 THEN now() END FROM generate_series(1,8) i
+  UNION ALL SELECT i,4,2,null FROM generate_series(9,45) i
+ ) `
+
+func TestNewYearMaskedFeed(t *testing.T) {
+	if os.Getenv("NY27_TEST_DB") != "ephemeral" {
+		t.Skip("requires disposable database")
+	}
+	db, err := sql.Open("postgres", "postgres://postgres@testdb:5432/ny27_test?sslmode=disable")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for after, want := range map[int]string{
+		0: `[{"id":3,"amount":5,"nickname":"b***@***"},{"id":2,"amount":5,"nickname":"***@gmail.com"},{"id":1,"amount":5,"nickname":"a***@qq.com"}]`,
+		2: `[{"id":3,"amount":5,"nickname":"b***@***"}]`,
+		3: `[]`,
+	} {
+		var ok bool
+		if err := db.QueryRow("SELECT ("+feedFixture+campaignFeed+")::jsonb=$2::jsonb", after, want).Scan(&ok); err != nil || !ok {
+			t.Fatalf("masked feed after %d: match=%v err=%v", after, ok, err)
+		}
+	}
+}
+
 // Deliberately no configurable host. This fixture runs only on the disposable internal Docker network.
 func TestNewYearIsolatedSchema(t *testing.T) {
 	if os.Getenv("NY27_TEST_DB") != "ephemeral" {

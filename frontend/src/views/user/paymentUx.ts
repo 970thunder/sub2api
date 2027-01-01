@@ -100,7 +100,19 @@ export function describePaymentScenarioError(
     }
   }
 
-  if ((method === 'alipay' || method === 'aipay') && (code === 'PAYMENT_GATEWAY_ERROR' || code === 'UNHANDLED_PAYMENT_SCENARIO')) {
+  if (method === 'aipay') {
+    if (code === 'AIPAY_CHANNEL_DAILY_LIMIT' || code === 'AIPAY_CHANNEL_AMOUNT_LIMIT') {
+      return { messageKey: `payment.errors.${code}` }
+    }
+    if (code === 'PAYMENT_GATEWAY_ERROR' || code === 'NO_AVAILABLE_INSTANCE') {
+      return { messageKey: 'payment.errors.aiPayUnavailable' }
+    }
+    if (code === 'UNHANDLED_PAYMENT_SCENARIO') {
+      return { messageKey: 'payment.errors.aiPayCheckoutUnavailable', hintKey: 'payment.errors.aiPayCheckOrder' }
+    }
+  }
+
+  if (method === 'alipay' && (code === 'PAYMENT_GATEWAY_ERROR' || code === 'UNHANDLED_PAYMENT_SCENARIO')) {
     return {
       messageKey: context.isMobile
         ? 'payment.errors.alipayMobileUnavailable'

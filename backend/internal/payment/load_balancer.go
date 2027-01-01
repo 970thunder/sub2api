@@ -3,6 +3,7 @@ package payment
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -12,6 +13,12 @@ import (
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/ent/paymentorder"
 	"github.com/Wei-Shaw/sub2api/ent/paymentproviderinstance"
+	"github.com/shopspring/decimal"
+)
+
+var (
+	ErrAIPayChannelDailyLimit = errors.New("AI Pay channel daily capacity insufficient")
+	ErrAIPayChannelAmount     = errors.New("AI Pay amount outside channel limits")
 )
 
 // Strategy represents a load balancing strategy for provider instance selection.
@@ -83,7 +90,7 @@ type instanceCandidate struct {
 //  2. Batch-query daily usage (PENDING + PAID + COMPLETED + RECHARGING) for all candidates
 //  3. Filter out instances where: single-min/max violated OR daily remaining < orderAmount
 //  4. Pick from survivors using the configured strategy (round-robin / least-amount)
-//  5. If all filtered out, fall back to full list (let the provider itself reject)
+//  5. AI Pay enforces limits locally. Other providers retain their fallback.
 func (lb *DefaultLoadBalancer) SelectInstance(
 	ctx context.Context,
 	providerKey string,
@@ -101,9 +108,9 @@ func (lb *DefaultLoadBalancer) SelectInstance(
 	candidates := lb.attachDailyUsage(ctx, instances)
 
 	// Step 3: filter by limits.
-	available := filterByLimits(candidates, paymentType, orderAmount)
-	if len(available) == 0 && paymentType == TypeAIPay {
-		return nil, fmt.Errorf("no AI Pay instance within limits")
+	available, limitErr := filterByLimits(candidates, paymentType, orderAmount)
+	if limitErr != nil {
+		return nil, limitErr
 	}
 	if len(available) == 0 {
 		slog.Warn("all instances exceeded limits, using full candidate list",
@@ -224,8 +231,9 @@ func (lb *DefaultLoadBalancer) attachDailyUsage(
 // filterByLimits removes instances that cannot accommodate the order:
 //   - orderAmount outside single-transaction [min, max]
 //   - daily remaining capacity (limit - used) < orderAmount
-func filterByLimits(candidates []instanceCandidate, paymentType PaymentType, orderAmount float64) []instanceCandidate {
+func filterByLimits(candidates []instanceCandidate, paymentType PaymentType, orderAmount float64) ([]instanceCandidate, error) {
 	var result []instanceCandidate
+	var dailyBlocked bool
 	for _, c := range candidates {
 		cl := getInstanceChannelLimits(c.inst, paymentType)
 
@@ -239,7 +247,13 @@ func filterByLimits(candidates []instanceCandidate, paymentType PaymentType, ord
 				"instance_id", c.inst.ID, "order", orderAmount, "max", cl.SingleMax)
 			continue
 		}
-		if cl.DailyLimit > 0 && c.dailyUsed+orderAmount > cl.DailyLimit {
+		exceedsDaily := cl.DailyLimit > 0 && c.dailyUsed+orderAmount > cl.DailyLimit
+		if paymentType == TypeAIPay && cl.DailyLimit > 0 {
+			// Match the decimal comparison used by the in-transaction reservation.
+			exceedsDaily = decimal.NewFromFloat(c.dailyUsed).Add(decimal.NewFromFloat(orderAmount)).GreaterThan(decimal.NewFromFloat(cl.DailyLimit))
+		}
+		if exceedsDaily {
+			dailyBlocked = true
 			slog.Info("instance daily remaining insufficient, skipping",
 				"instance_id", c.inst.ID, "used", c.dailyUsed,
 				"order", orderAmount, "limit", cl.DailyLimit)
@@ -248,7 +262,13 @@ func filterByLimits(candidates []instanceCandidate, paymentType PaymentType, ord
 
 		result = append(result, c)
 	}
-	return result
+	if len(result) == 0 && paymentType == TypeAIPay && len(candidates) > 0 {
+		if dailyBlocked {
+			return nil, ErrAIPayChannelDailyLimit
+		}
+		return nil, ErrAIPayChannelAmount
+	}
+	return result, nil
 }
 
 // getInstanceChannelLimits returns the channel limits for a specific payment type.

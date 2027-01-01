@@ -35,16 +35,25 @@ const status=computed(()=>{
  return '活动已结束，感谢参与。已到账的奖励仍可使用。'
 })
 const prizes=computed(()=>[[100,'鸿运至尊',ny.info?.stock?'0.5%':'已抽出'],[20,'大吉大利','3%'],[5,'五福临门','30%'],[2,'好运相伴',ny.info?.stock?'66.5%':'67%']])
-let timer:number,polls=0
+let timer:number,feedRequest=0
+const savingConsent=ref(false)
+const maskedEmail=/^[A-Za-z0-9]?\*{3}@(?:qq\.com|gmail\.com|163\.com|outlook\.com|126\.com|hotmail\.com|\*{3})$/
 async function records(){
  try{history.value=(await apiClient.get<Draw[]>(campaign+'/history',{params:{page:page.value}})).data}
  catch{message.value='暂时无法加载中奖记录，请刷新。'}
 }
 async function ticker(){
+ const request=++feedRequest
  if(!ny.live){feed.value=[];return}
- const after=++polls%3===0?0:(feed.value[0]?.id||0)
- try{const rows=(await apiClient.get<Feed[]>(campaign+'/feed',{params:{after}})).data
- feed.value=after?[...rows,...feed.value].slice(0,30):rows}catch{feed.value=[]}
+ // Replace the small snapshot so withdrawals and recovered prizes disappear on the next poll.
+ try{
+  const {data}=await apiClient.get<Feed[]>(campaign+'/feed')
+  if(request===feedRequest)feed.value=ny.live?data.filter(row=>maskedEmail.test(row.nickname)):[]
+ }catch{if(request===feedRequest)feed.value=[]}
+}
+function onVisibilityChange(){
+ if(document.hidden){feedRequest++;feed.value=[]}
+ else void ticker()
 }
 async function draw(){
  if(busy.value||playing.value)return
@@ -67,11 +76,19 @@ async function draw(){
 }
 function finish(){playing.value=false;page.value=0;void records();void ticker();void auth.refreshUser().catch(()=>{message.value='余额刷新暂时失败，可稍后查看我的奖励。'})}
 async function consent(){
- try{await apiClient.post(campaign+'/consent',{show:!ny.info?.consent});await ny.refresh();polls=2;await ticker()}
+ if(!ny.info||savingConsent.value)return
+ savingConsent.value=true
+ try{
+  const {data}=await apiClient.post<boolean>(campaign+'/consent',{show:!ny.info.consent})
+  if(ny.info)ny.info.consent=data
+  feed.value=[]
+  await ticker()
+ }
  catch{message.value='设置保存失败，请重试。'}
+ finally{savingConsent.value=false}
 }
-onMounted(async()=>{retry.value=!!localStorage.getItem(key);timer=window.setInterval(()=>{if(!document.hidden)void ticker()},15000);await ny.refresh();void records();void ticker()})
-onBeforeUnmount(()=>clearInterval(timer))
+onMounted(async()=>{retry.value=!!localStorage.getItem(key);document.addEventListener('visibilitychange',onVisibilityChange);timer=window.setInterval(()=>{if(!document.hidden)void ticker()},15000);await ny.refresh();void records();void ticker()})
+onBeforeUnmount(()=>{feedRequest++;clearInterval(timer);document.removeEventListener('visibilitychange',onVisibilityChange)})
 </script>
 <template>
 <AppLayout>
@@ -88,9 +105,12 @@ onBeforeUnmount(()=>clearInterval(timer))
    <p class="time"><span>{{ !ny.live?'暂停中 · 机会保留':!spend?'仅可拆红包':!online?'消费送红包':'活动倒计时' }}&emsp;{{left}}</span><span>{{ny.info.stock?'100 额度大奖 · 剩余 1 份':'100 额度大奖已送出'}}</span></p>
    <NewYearEnvelope ref="envelope" :busy="busy" :disabled="!ny.live||(!retry&&!ny.info.count)" @open="draw" @finish="finish"/>
    <button class="break" :disabled="busy||playing||!ny.live||(!retry&&!ny.info.count)" @click="envelope?.trigger()">{{busy?'正在确认…':playing?'好运揭晓':!ny.live?'活动暂停中':retry?'恢复上次结果':ny.info.count?'拆红包 × '+ny.info.count:spend?'完成任务获取机会':'暂无可拆红包'}}</button>
-   <div class="ticker"><div v-if="feed.length" :style="{animationDuration:Math.max(18,feed.length*5)+'s'}">
+   <div class="broadcast">
+   <div class="ticker"><div v-if="ny.live && feed.length" :style="{animationDuration:Math.max(18,feed.length*5)+'s'}">
    <template v-for="pass in 2" :key="pass"><span v-for="d in feed" :key="d.id" :aria-hidden="pass===2">✦ {{d.nickname}} 拆出 <b :class="'v'+d.amount">{{d.amount}} 额度</b></span></template>
    </div><span v-else>✦ 新年快乐，愿每一次创造都有回响 ✦</span></div>
+   <button v-if="ny.live || ny.info.consent" class="broadcast-toggle" type="button" :disabled="savingConsent" :aria-pressed="ny.info.consent" @click="consent">{{ny.info.consent?'撤回我的播报':'同意播报我的脱敏邮箱'}}</button>
+   </div>
   </section>
   <div v-else class="sheet">
    {{status}}
@@ -170,7 +190,7 @@ onBeforeUnmount(()=>clearInterval(timer))
        <button :disabled="history.length<50" @click="page++;records()">下一页</button>
       </div>
       <p v-if="message" role="status">{{message}}</p>
-      <button v-if="ny.info && (ny.visible||ny.info.consent)" class="privacy" @click="consent">{{ny.info.consent?'已展示脱敏邮箱 · 点击撤回':'当前匿名 · 同意在中奖播报展示脱敏邮箱'}}</button>
+      <button v-if="ny.info && (ny.visible||ny.info.consent)" class="privacy" :disabled="savingConsent" @click="consent">{{ny.info.consent?'已同意展示脱敏邮箱 · 点击撤回':'同意在中奖播报展示我的脱敏邮箱'}}</button>
      </div>
     </div>
    </dialog>
@@ -190,6 +210,12 @@ header{letter-spacing:.09em;font:600 12px Georgia,serif}
 .night{isolation:isolate;position:relative}
 .night:before{content:"";position:absolute;inset:7px;border:1px solid #ffc07842;border-radius:22px;pointer-events:none;z-index:-1}
 .night a:focus-visible,.night button:focus-visible{outline:3px solid #fff7b6;outline-offset:3px}
+.broadcast{display:flex;align-items:center;gap:12px;padding:0 16px;background:#35061c88}
+.broadcast .ticker{min-width:0;flex:1;margin:0;padding:14px 0;background:none}
+.broadcast-toggle{flex:none;color:#ffda8e;min-height:44px;font-size:12px;text-decoration:underline;text-underline-offset:4px}
+.broadcast-toggle:hover{color:#fff5ca}
+.broadcast .ticker>span{margin:0}
+@media(max-width:520px){.broadcast{display:block}.broadcast .ticker{padding:12px 0 0}}
 .ticker>div{min-width:200%;display:flex;justify-content:space-around}
 .sheet{font-variant-numeric:tabular-nums}
 .tasks h2 b{font-size:16px}

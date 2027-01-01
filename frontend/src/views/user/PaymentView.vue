@@ -1035,10 +1035,7 @@ async function createOrder(orderAmount: number, orderType: OrderType, planId?: n
     })) {
       return
     } else {
-      const handled = applyScenarioError(
-        err,
-        normalizeVisibleMethod(options.paymentType || selectedMethod.value) || selectedMethod.value,
-      )
+      const handled = applyScenarioError(err, requestType)
       if (!handled) {
         errorMessage.value = extractI18nErrorMessage(err, t, 'payment.errors', extractApiErrorMessage(err, t('payment.result.failed')))
         errorHintMessage.value = ''

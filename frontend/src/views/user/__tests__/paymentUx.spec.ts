@@ -18,6 +18,21 @@ describe('normalizePaymentMethodForDisplay', () => {
 })
 
 describe('describePaymentScenarioError', () => {
+  it.each([true, false])('distinguishes AI Pay errors from Alipay QR failures (mobile=%s)', (isMobile) => {
+    const context = { paymentMethod: 'aipay', isMobile, isWechatBrowser: false }
+    const describeError = (reason: string) => describePaymentScenarioError({ reason }, context)
+    for (const reason of ['AIPAY_CHANNEL_DAILY_LIMIT', 'AIPAY_CHANNEL_AMOUNT_LIMIT']) {
+      expect(describeError(reason)).toEqual({ messageKey: `payment.errors.${reason}` })
+    }
+    // User quota uses the normal i18n path to interpolate remaining capacity.
+    expect(describeError('DAILY_LIMIT_EXCEEDED')).toBeNull()
+    expect(describeError('PAYMENT_GATEWAY_ERROR')).toEqual({ messageKey: 'payment.errors.aiPayUnavailable' })
+    expect(describeError('UNHANDLED_PAYMENT_SCENARIO')).toEqual({
+      messageKey: 'payment.errors.aiPayCheckoutUnavailable',
+      hintKey: 'payment.errors.aiPayCheckOrder',
+    })
+  })
+
   it('maps WeChat H5 authorization errors to explicit in-app guidance', () => {
     expect(describePaymentScenarioError(
       { reason: 'WECHAT_H5_NOT_AUTHORIZED' },

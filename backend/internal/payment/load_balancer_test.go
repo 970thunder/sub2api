@@ -10,6 +10,38 @@ import (
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 )
 
+func TestAIPayChannelCapacity(t *testing.T) {
+	candidate := func(id int64, used, max, limit float64) instanceCandidate {
+		cl := ChannelLimits{SingleMin: 5, SingleMax: max, DailyLimit: limit}
+		return instanceCandidate{inst: testInstance(id, TypeAIPay, makeLimitsJSON(TypeAIPay, cl)), dailyUsed: used}
+	}
+	full := candidate(1, 100, 50, 100)
+	small := candidate(2, 0, 10, 100)
+	open := candidate(3, 950, 50, 1000)
+	for _, tc := range []struct {
+		name       string
+		candidates []instanceCandidate
+		amount     float64
+		wantErr    error
+		wantID     int64
+	}{
+		{"shared daily limit", []instanceCandidate{full}, 50, ErrAIPayChannelDailyLimit, 0},
+		{"single amount", []instanceCandidate{full, small}, 51, ErrAIPayChannelAmount, 0},
+		{"below minimum", []instanceCandidate{open}, 4.99, ErrAIPayChannelAmount, 0},
+		{"one amount match but full", []instanceCandidate{full, small}, 50, ErrAIPayChannelDailyLimit, 0},
+		{"second channel exact cap", []instanceCandidate{full, open}, 50, nil, 3},
+		{"exact decimal cap", []instanceCandidate{candidate(4, 5.1, 50, 13.3)}, 8.2, nil, 4},
+		{"one cent short", []instanceCandidate{candidate(5, 950.01, 50, 1000)}, 50, ErrAIPayChannelDailyLimit, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := filterByLimits(tc.candidates, TypeAIPay, tc.amount)
+			if err != tc.wantErr || (err != nil && len(got) != 0) || (err == nil && (len(got) != 1 || got[0].inst.ID != tc.wantID)) {
+				t.Fatalf("got candidates %v, error %v", got, err)
+			}
+		})
+	}
+}
+
 func TestInstanceSupportsType(t *testing.T) {
 	t.Parallel()
 
@@ -275,7 +307,10 @@ func TestFilterByLimits(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got := filterByLimits(tt.candidates, tt.paymentType, tt.orderAmount)
+			got, err := filterByLimits(tt.candidates, tt.paymentType, tt.orderAmount)
+			if err != nil {
+				t.Fatal(err)
+			}
 			gotIDs := make([]int64, len(got))
 			for i, c := range got {
 				gotIDs[i] = c.inst.ID

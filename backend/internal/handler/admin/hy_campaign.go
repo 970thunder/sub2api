@@ -29,6 +29,23 @@ const campaignStatus = `SELECT json_build_object('server',now(),'state',state,'o
 'spent',coalesce((SELECT amount FROM hy_campaign_usage_daily WHERE user_id=$1 AND day=(now() AT TIME ZONE 'UTC')::date),0))
 FROM hy_campaigns`
 
+// Only opted-in winners enter the feed. Never send raw addresses, including
+// custom domains, to the browser. Filter before limiting the latest draws.
+const campaignFeed = `SELECT coalesce(json_agg(r ORDER BY r.id DESC),'[]') FROM (
+ SELECT d.id,d.amount,
+   CASE WHEN length(split_part(u.email,'@',1))>=3 AND u.email ~ '^[a-zA-Z0-9]'
+        THEN left(u.email,1) ELSE '' END || '***@' ||
+   CASE WHEN lower(split_part(u.email,'@',2)) IN ('qq.com','gmail.com','163.com','outlook.com','126.com','hotmail.com')
+        THEN lower(split_part(u.email,'@',2)) ELSE '***' END AS nickname
+ FROM hy_campaign_draws d
+ JOIN hy_campaign_consent s ON s.user_id=d.user_id AND s.show_mask
+ JOIN users u ON u.id=d.user_id AND u.deleted_at IS NULL
+ WHERE d.id>$1 AND d.recovered_at IS NULL
+   AND u.email ~ '^[^@[:space:]]+@[^@[:space:]]+[.][^@[:space:]]+$'
+   AND EXISTS(SELECT 1 FROM hy_campaigns WHERE state='published' AND now()>=opens AND now()<closes)
+ ORDER BY d.id DESC LIMIT 30
+) r`
+
 const campaignAdmin = `SELECT json_build_object('state',state,'opens',opens,'recharge_end',recharge_end,'coupon_end',coupon_end,'spend_end',spend_end,'closes',closes,'contact',contact,'ranked',ranked_at,'server',now(),
 'users',(SELECT count(DISTINCT user_id) FROM hy_campaign_tickets),
 'winners',(SELECT count(DISTINCT user_id) FROM hy_campaign_draws),
@@ -109,11 +126,7 @@ func (h *DashboardHandler) RegisterCampaign(group *gin.RouterGroup, admin bool) 
 	})
 	g.GET("/feed", func(c *gin.Context) {
 		after, _ := strconv.ParseInt(c.Query("after"), 10, 64)
-		f.campaignJSON(c, `SELECT coalesce(json_agg(r),'[]') FROM (SELECT d.id,d.amount,
- CASE WHEN s.show_mask AND length(split_part(u.email,'@',1))>=3 AND lower(split_part(u.email,'@',2)) IN ('qq.com','gmail.com','163.com','outlook.com','126.com','hotmail.com') AND u.email ~ '^[a-zA-Z0-9][^@]+@[^@]+$' THEN left(u.email,1)||'***@'||lower(split_part(u.email,'@',2)) ELSE '匿名用户' END nickname
- FROM hy_campaign_draws d JOIN users u ON u.id=d.user_id AND u.deleted_at IS NULL LEFT JOIN hy_campaign_consent s ON s.user_id=d.user_id
- WHERE d.id>$1 AND d.recovered_at IS NULL AND EXISTS(SELECT 1 FROM hy_campaigns WHERE state='published' AND now()>=opens AND now()<closes)
- ORDER BY d.id DESC LIMIT 30)r`, after)
+		f.campaignJSON(c, campaignFeed, after)
 	})
 	g.POST("/consent", func(c *gin.Context) {
 		var in struct{ Show *bool }
