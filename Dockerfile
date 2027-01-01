@@ -21,6 +21,7 @@ ARG NPM_CONFIG_REGISTRY=
 # --platform=$BUILDPLATFORM: the frontend output is JS (arch-neutral), so build
 # it on the native host arch instead of under QEMU emulation for the target.
 FROM --platform=${BUILDPLATFORM} ${NODE_IMAGE} AS frontend-builder
+ENV NODE_OPTIONS=--max-old-space-size=4096
 ARG NPM_CONFIG_REGISTRY
 
 WORKDIR /app/frontend
